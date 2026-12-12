@@ -62,11 +62,40 @@
       && Object.keys(counts).length === Object.keys(basket).length;
   }
 
+  function basketFor(s) {
+    const scenario = cases.cashier[s.stage].scenario;
+    return !s.remaining && scenario.legacyBasket ? scenario.legacyBasket : scenario.basket;
+  }
+
+  function remainingFor(s) {
+    if (s.remaining) return s.remaining;
+    return Object.fromEntries(Object.entries(basketFor(s)).filter(([id]) => !s.counts[id]));
+  }
+
+  function productRows(counts) {
+    return Object.entries(counts).filter(([,qty]) => qty > 0).map(([id,qty]) => ({
+      id, label:titleOf(id), qty, price:priceOf(id)
+    }));
+  }
+
+  function scanQuantity(s, id) {
+    return s.remaining?.[id] === 1 ? s.anomalies[id] ?? 1 : 1;
+  }
+
+  function adminChoices(s) {
+    return cases.admin[s.stage].choices[s.selected + "/" + s.qty];
+  }
+
   function actionsFor(s) {
     if (s.outcome) return [];
     const result = [];
     function add(id, label, group) { result.push({id, label, group}); }
     const cashier = s.role === "cashier";
+    if (cashier) {
+      for (const {id,label} of productRows(remainingFor(s))) {
+        if (s.counts[id] + scanQuantity(s, id) <= 99) add("scan:" + id, "Сканировать · " + label, "Сканер");
+      }
+    }
     const inspect = cashier
       ? [["inspect", "Пересчитать товары"], ["ask", "Уточнить количество у покупателя"]]
       : [["bag", "Проверить пакет"], ["counter", "Осмотреть прилавок"]];
@@ -75,27 +104,28 @@
     }
     if (cashier) {
       for (const [id, quantity] of Object.entries(s.counts)) {
-        if (quantity || s.seen.length) add("row:" + id, titleOf(id) + (quantity ? "" : " · сканировать"), "Выбрать товар");
+        const canAdjust = quantity || (!s.remaining && (s.seen.length || s.selected === id));
+        if (canAdjust) add("row:" + id, titleOf(id) + (quantity ? "" : " · сканировать"), "Выбрать товар");
         if (quantity) add("dec:" + id, "Убрать 1 шт. · " + titleOf(id), "Количество");
-        if (quantity < 99 && (quantity || s.seen.length || s.selected === id)) add("inc:" + id, "Добавить 1 шт. · " + titleOf(id), "Количество");
+        if (quantity < 99 && canAdjust) add("inc:" + id, "Добавить 1 шт. · " + titleOf(id), "Количество");
       }
       if (s.selected) {
         const quantity = s.counts[s.selected];
         const group = titleOf(s.selected) + " · " + quantity + " шт. в чеке";
         if (quantity > 0) add("minus", "Убрать 1 шт.", group);
-        if (quantity < 99) add("plus", "Добавить 1 шт.", group);
+        if (quantity < 99 && (quantity || !s.remaining)) add("plus", "Добавить 1 шт.", group);
       }
       if (!s.called) add("escalate", "Позвать администратора", "На кассе");
-      add("pay", "Принять оплату", "На кассе");
+      if (Object.values(s.counts).some(Boolean)) add("pay", "Принять оплату", "На кассе");
     } else if (!s.selected) {
       for (const id of Object.keys(s.counts)) add("row:" + id, titleOf(id), "Выбрать строку чека");
     } else {
       if (!s.qty) {
         for (let n = 1; n <= s.counts[s.selected]; n++) add("qty:" + n, n + " шт.", "Указать количество");
-      } else if (!s.procedure) {
-        for (const [id, label] of Object.entries(cases.procedures)) add("procedure:" + id, label, "Что сделаете на кассе?");
       } else {
-        for (const [id, label] of Object.entries(cases.replies)) add("say:" + id, label, "Что скажете покупателю?");
+        const step = s.procedure ? "say" : "procedure";
+        const question = s.procedure ? "Что скажете покупателю?" : "Что сделаете на кассе?";
+        for (const [id,label] of Object.entries(adminChoices(s)[step])) add(step + ":" + id, label, question);
       }
       add("reselect", "Выбрать другой товар", "Строка чека");
     }
@@ -108,17 +138,18 @@
     return {
       title: record.scenario.title, quote: record.scenario.quote,
       receiptTitle: s.role === "cashier" ? "Открытый чек" : "Оплаченный чек",
-      receipt: Object.entries(s.counts).filter(([,qty]) => qty > 0).map(([id,qty]) => ({
-        id, label: titleOf(id), qty, price: priceOf(id)
-      })),
-      total: total(s.counts), evidence: s.seen.map(id => record.evidence[id].fact),
+      receipt:productRows(s.counts), total:total(s.counts),
+      belt:s.role === "cashier" ? productRows(remainingFor(s)) : [],
+      basket:s.role === "cashier" ? productRows(basketFor(s)) : [],
+      scanResult:s.scanResult || null, selectedQty:s.qty, procedure:s.procedure,
+      evidence:s.seen.map(id => !s.remaining && record.legacyEvidence ? record.legacyEvidence[id] : record.evidence[id].fact),
       actions: actionsFor(s), selectedRow: s.selected, note: s.note,
       hintUsed: s.hintUsed, outcome: s.outcome, canUndo: !s.outcome && !!s._undo?.length
     };
   }
 
-  function payment(s, record) {
-    const basket = record.scenario.basket;
+  function payment(s) {
+    const basket = basketFor(s);
     const charged = total(s.counts);
     const expected = total(basket);
     const excess = charged - expected;
@@ -132,12 +163,15 @@
     } else if (!matchesBasket(s.counts, basket)) {
       title = "Сумма совпала, товары в чеке отличаются";
       text = `Итого ${expected} ₽. Проверьте каждую строку чека.`;
-    } else if (!s.seen.length) {
+    } else if (Object.values(remainingFor(s)).some(Boolean)) {
+      return {success:false, title:"На ленте остался товар",
+        text:"Сумма совпала, но часть товаров ещё на ленте. Проведите каждый через сканер и сверьте чек."};
+    } else if (!s.remaining && !s.seen.length) {
       return {success:false, title:"Сумма совпала без проверки",
         text:`Покупатель заплатил ${charged} ₽. Перед оплатой пересчитайте товары или уточните количество у покупателя.`};
     } else {
-      return {success:true, title:"Чек совпал с покупкой",
-        text:`Вы сверили товары до оплаты. Покупатель заплатил ровно ${charged} ₽.`};
+      const detail = s.remaining ? cases.cashier[s.stage].scenario.success : "Вы сверили товары до оплаты.";
+      return {success:true, title:"Чек совпал с покупкой", text:`${detail} К оплате — ${charged} ₽.`};
     }
     const items = new Set([...Object.keys(s.counts), ...Object.keys(basket)]);
     const differences = [];
@@ -145,7 +179,7 @@
       const inReceipt = s.counts[id] || 0;
       const onCounter = basket[id] || 0;
       if (inReceipt !== onCounter) {
-        differences.push(`«${titleOf(id)}» — по чеку ${inReceipt} шт., на прилавке ${onCounter} шт.`);
+        differences.push(`«${titleOf(id)}» — по чеку ${inReceipt} шт., в покупке ${onCounter} шт.`);
       }
     }
     return {success:false, title, text:[text, ...differences].join(" ")};
@@ -155,6 +189,7 @@
     if (id === "undo") {
       if (s.outcome || !s._undo?.length) fail(400, "В этой покупке пока нечего отменять.");
       const usedHint = s.hintUsed;
+      delete s.scanResult;
       Object.assign(s, s._undo.pop());
       s.hintUsed ||= usedHint;
       return;
@@ -165,12 +200,10 @@
     if (verb === "pay" || verb === "say") {
       delete s._undo;
     } else {
-      const previous = {};
-      for (const key of ["counts", "seen", "selected", "qty", "procedure", "called", "hintUsed", "note"]) {
-        previous[key] = structuredClone(s[key]);
-      }
-      (s._undo ||= []).push(previous);
+      const {_undo, ...snapshot} = s;
+      (s._undo ||= []).push(structuredClone(snapshot));
     }
+    if (Object.hasOwn(s, "scanResult")) s.scanResult = null;
     const checked = s.seen.includes("bag") && s.seen.includes("counter");
     if (Object.hasOwn(record.evidence, verb)) {
       s.seen.push(verb);
@@ -181,9 +214,24 @@
       case "hint":
         s.hintUsed = true;
         if (s.role === "admin") s.note = checked ? record.hintChecked : record.hintStart;
-        else if (!s.seen.length) s.note = record.hintStart;
-        else s.note = matchesBasket(s.counts, record.scenario.basket) ? record.hintCorrect : record.hintChecked;
+        else if (Object.values(remainingFor(s)).some(Boolean)) s.note = record.hintStart;
+        else if (!s.remaining && !s.seen.length) s.note = record.hintLegacy;
+        else s.note = matchesBasket(s.counts, basketFor(s)) ? record.hintCorrect : record.hintChecked;
         break;
+      case "scan": {
+        const added = scanQuantity(s, value);
+        if (added !== 1) delete s.anomalies[value];
+        if (added) {
+          if (s.remaining) s.remaining[value]--;
+          s.counts[value] += added;
+        }
+        const qty = s.counts[value];
+        const label = titleOf(value);
+        s.scanResult = {id:value, label, status:added ? "read" : "miss", added, qty};
+        s.note = added ? label + " — " + qty + " шт. в чеке." :
+          "Сканер не считал штрихкод. " + label + " осталось на ленте.";
+        break;
+      }
       case "row":
         s.selected = value;
         s.note = `Вы выбрали строку «${titleOf(value)}». В чеке ${s.counts[value]} шт.`;
@@ -194,14 +242,20 @@
       case "dec":
         if (verb === "inc" || verb === "dec") s.selected = value;
         s.counts[s.selected] += verb === "plus" || verb === "inc" ? 1 : -1;
+        if (s.remaining && !s.counts[s.selected]) {
+          s.remaining[s.selected] = basketFor(s)[s.selected];
+          s.note = "Строка «" + titleOf(s.selected) + "» удалена. Товар снова на ленте.";
+          s.selected = null;
+          break;
+        }
         s.note = (s.called ? "Администратор подтвердил изменение. " : "") + `${titleOf(s.selected)} — ${s.counts[s.selected]} шт. в чеке.`;
         break;
       case "escalate":
         s.called = true;
-        s.note = "Администратор у кассы. Измените количество кнопками «−» и «+».";
+        s.note = "Администратор у кассы.";
         break;
       case "pay":
-        s.outcome = payment(s, record);
+        s.outcome = payment(s);
         break;
       case "reselect":
         Object.assign(s, {selected:null, qty:null, procedure:null, note:""});
@@ -212,7 +266,7 @@
         break;
       case "procedure":
         s.procedure = value;
-        s.note = `Вы решили ${cases.procedures[value].toLowerCase()}. Строка «${titleOf(s.selected)}», ${s.qty} шт.`;
+        s.note = adminChoices(s).procedure[value];
         break;
       case "say": {
         const key = [s.selected, s.qty, s.procedure, Number(checked), value].join("/");
@@ -275,14 +329,9 @@
       }
       return;
     }
-    takeAction(session, "inspect");
     for (const [item, expected] of Object.entries(scenario.basket)) {
-      const difference = expected - session.current.counts[item];
-      if (!difference) continue;
-      takeAction(session, "row:" + item);
-      for (let i = 0; i < Math.abs(difference); i++) {
-        takeAction(session, difference > 0 ? "plus" : "minus");
-      }
+      while (session.current.remaining[item]) takeAction(session, "scan:" + item);
+      while (session.current.counts[item] > expected) takeAction(session, "dec:" + item);
     }
     takeAction(session, "pay");
   }

@@ -111,7 +111,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, (ROOT / "docs" / "example-report.json").read_bytes(), "application/json; charset=utf-8")
             return
         assets = {"dashboard.js", "fluid-ui.js", "fluid-ui.css", "fluid-licenses.txt", "app.js", "styles.css", "agentation.js", "navigation.js", "reflection.css", "reflection.js",
-                  "cashier-scene.webp", "admin-scene.webp"}
+                  "cashier-scene.webp", "admin-scene.webp", "register.js", "register.css",
+                  "onest-cyrillic.woff2", "onest-latin.woff2", "onest-license.txt", "goods.webp", "customers.webp"}
         if route.removeprefix("/") in assets or route.removeprefix("/static/") in assets:
             self.serve_asset(route.rsplit("/", 1)[1])
             return

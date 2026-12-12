@@ -12,11 +12,14 @@ def admin_decisions(stage):
     scenario = cases.ADMIN[stage]
     outcomes = []
     decisions = {}
+    choices = {}
     for item, quantity in scenario["receipt"].items():
         for number in range(1, quantity + 1):
-            for procedure in cases.PROCEDURES:
+            options = cases.admin_choices(item, number)
+            choices[f"{item}/{number}"] = options
+            for procedure in options["procedure"]:
                 for checked in (False, True):
-                    for reply in cases.REPLIES:
+                    for reply in options["say"]:
                         state = cases.start("admin", stage)
                         state.update(selected=item, qty=number, procedure=procedure,
                                      seen=["bag", "counter"] if checked else [])
@@ -25,7 +28,7 @@ def admin_decisions(stage):
                             outcomes.append(outcome)
                         key = f"{item}/{number}/{procedure}/{int(checked)}/{reply}"
                         decisions[key] = outcomes.index(outcome)
-    return dict(decisions=decisions, outcomes=outcomes)
+    return dict(decisions=decisions, outcomes=outcomes, choices=choices)
 
 
 def case_data(role, stage):
@@ -39,17 +42,24 @@ def case_data(role, stage):
     record = dict(scenario=scenario, initial=state, evidence=evidence)
     if role == "admin":
         record.update(admin_decisions(stage))
+    elif "legacyBasket" in scenario:
+        legacy = {key: value for key, value in state.items() if key != "remaining"}
+        legacy["seen"] = list(evidence)
+        record["legacyEvidence"] = dict(zip(evidence, cases.view(legacy)["evidence"]))
     if stage == 0:
         record["hintStart"] = cases._hint(state)
         state_checked = {**state, "seen": list(evidence)}
-        record["hintChecked"] = cases._hint(state_checked)
         if role == "cashier":
+            state_checked["remaining"] = {}
+            state_checked["counts"] = {"rice": 2}
+            record["hintLegacy"] = cases._hint({"role": role, "stage": stage, "seen": [], "counts": {"rice": 2}})
             record["hintCorrect"] = cases._hint({**state_checked, "counts": scenario["basket"]})
+        record["hintChecked"] = cases._hint(state_checked)
     return record
 
 
 def main():
-    data = dict(products=cases.PRODUCTS, procedures=cases.PROCEDURES, replies=cases.REPLIES)
+    data = dict(products=cases.PRODUCTS)
     for role in ["cashier", "admin"]:
         data[role] = [case_data(role, stage) for stage in range(3)]
     print("// Generated from cases.py by scripts/export_cases.py.")

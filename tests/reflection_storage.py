@@ -1,4 +1,4 @@
-"""Regression cases for optional feedback, repeat attempts and legacy survey rows."""
+"""Regression cases for payment, optional feedback, retries and legacy survey rows."""
 import sys
 import unittest
 from pathlib import Path
@@ -19,22 +19,65 @@ class ReflectionTest(unittest.TestCase):
             return storage.update(self.db, storage.lookup(self.db, token), route, payload)
         return token, update
 
+    def finish_purchase(self, update, product):
+        update("action", {"id": "scan:" + product})
+        update("action", {"id": "pay"})
+
+    def test_scan_and_payment_are_applied_once(self):
+        token, do = self.start()
+
+        def current():
+            return storage.state_view(self.db, storage.lookup(self.db, token))
+
+        initial = current()
+        self.assertEqual(initial["case"]["total"], 0)
+        with self.assertRaises(storage.RequestError):
+            do("action", {"id": "pay"})
+        scan = {"id": "scan:rice", "revision": initial["revision"]}
+        do("action", scan)
+        with self.assertRaises(storage.RequestError):
+            do("action", scan)
+        read = current()
+        self.assertEqual(read["case"]["total"], 180)
+        self.assertEqual(read["case"]["belt"], [])
+        self.assertEqual(read["case"]["scanResult"]["added"], 2)
+        do("action", {"id": "dec:rice"})
+        payment = {"id": "pay", "revision": current()["revision"]}
+        do("action", payment)
+        with self.assertRaises(storage.RequestError):
+            do("action", payment)
+        self.assertTrue(current()["case"]["outcome"]["success"])
+        self.assertEqual([event["action"] for event in self.db.execute(
+            "SELECT action FROM events ORDER BY id"
+        )], ["start", "scan:rice", "dec:rice", "pay"])
+
+    def test_correct_amount_does_not_skip_second_pack(self):
+        token, do = self.start()
+        self.finish_purchase(do, "rice")
+        do("next", {})
+        for action in ("scan:bread", "scan:coffee", "inc:coffee", "pay"):
+            do("action", {"id": action})
+        case = storage.state_view(self.db, storage.lookup(self.db, token))["case"]
+        self.assertEqual(case["total"], 734)
+        self.assertEqual([(row["id"], row["qty"]) for row in case["belt"]], [("coffee", 1)])
+        self.assertFalse(case["outcome"]["success"])
+
     def test_module_ratings_and_final_answers(self):
         token, do = self.start()
         with self.assertRaises(storage.RequestError):
             do("module-rating", {"score": 5})
-        do("action", {"id": "pay"})
+        self.finish_purchase(do, "rice")
         do("module-rating", {"score": 5})
         do("retry", {})
-        do("action", {"id": "pay"})
+        self.finish_purchase(do, "rice")
         do("module-rating", {"score": 4})
         with self.assertRaises(storage.RequestError):
             do("module-rating", {"score": True})
         self.assertEqual(storage.state_view(self.db,storage.lookup(self.db,token))["moduleRatings"], {"0":4})
         do("next", {})
-        do("action", {"id": "pay"})
+        self.finish_purchase(do, "bread")
         do("next", {})
-        do("action", {"id": "pay"})
+        self.finish_purchase(do, "yogurt")
         do("next", {})
         for invalid in [{"nps":11}, {"voiceSeconds":61}, {}]:
             with self.assertRaises(storage.RequestError):
@@ -50,8 +93,8 @@ class ReflectionTest(unittest.TestCase):
     def test_legacy_and_balanced_nps(self):
         for n in [10, 8, 6, None]:
             token, do = self.start()
-            for _stage in range(3):
-                do("action", {"id":"pay"})
+            for product in ("rice", "bread", "yogurt"):
+                self.finish_purchase(do, product)
                 do("next", {})
             if n is None:
                 # A pre-existing text-only response must remain visible and not alter NPS.

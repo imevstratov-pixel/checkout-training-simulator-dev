@@ -8,6 +8,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 
 const viewport = { width: 360, height: 780 };
 const clientErrors = [];
@@ -72,9 +73,8 @@ async function submit(page, endpoint, click) {
 async function actions(page, ids) {
   let state;
   for (const id of ids) {
-    const button = page.locator('[data-action="' + id + '"]');
-    await button.waitFor();
-    state = await submit(page, '/api/action', () => button.click());
+    const button = await register.prepareAction(page, id);
+    state = await submit(page, '/api/action', () => button.tap());
   }
   return state;
 }
@@ -99,9 +99,9 @@ async function enter(browser, role) {
   return { page, code: state.participantCode };
 }
 
-const cashierTraining = ['inspect', 'dec:rice', 'pay'];
-const cashierCoffee = ['inspect', 'dec:coffee', 'pay'];
-const cashierMilk = ['inspect', 'inc:milk', 'pay'];
+const cashierTraining = [...register.rice, 'pay'];
+const cashierCoffee = [...register.coffee, 'pay'];
+const cashierMilk = [...register.dairy, 'pay'];
 const adminTraining = ['bag', 'counter', 'row:tea', 'qty:1', 'procedure:refund', 'say:refund'];
 const adminJuice = ['bag', 'counter', 'row:juice', 'qty:1', 'procedure:refund', 'say:refund'];
 const adminSoap = ['bag', 'counter', 'row:soap', 'qty:1', 'procedure:hand', 'say:hand'];
@@ -126,13 +126,13 @@ async function cashierFlow(browser) {
   await page.locator('.recall-explanation').waitFor();
   await submit(page,'/api/module-rating',() => page.locator('[data-module-score="5"]').click());
   await next(page);
-  await page.locator('[data-action="inspect"]').waitFor();
+  await page.locator('[data-action="scan:bread"]').waitFor();
   assert.equal(await page.locator('[data-action="hint"]').count(), 0);
   await capture(page, 'cashier-control');
-  await actions(page, ['ask', 'escalate', 'dec:coffee']);
+  await actions(page, ['ask', 'escalate', ...register.coffee]);
   const coffee = await actions(page, ['pay']);
-  assert.ok(coffee.case.receipt.some(row => /кофе/i.test(row.label) && row.qty === 1));
-  assert.equal(coffee.case.total, 394);
+  assert.ok(coffee.case.receipt.some(row => /кофе/i.test(row.label) && row.qty === 2));
+  assert.equal(coffee.case.total, 734);
   checkReview(coffee, true);
   assert.equal(coffee.case.hintUsed, false);
   await checkVisibleReview(page, coffee);
@@ -144,7 +144,12 @@ async function cashierFlow(browser) {
   const resumed = await page.request.get('/api/state');
   assert.equal((await resumed.json()).attemptNo, coffee.attemptNo);
   await next(page);
-  const milk = await actions(page, cashierMilk);
+  const missed = await actions(page, register.dairy.slice(0, -1));
+  assert.equal(missed.case.total, 98);
+  assert.equal(missed.case.scanResult.status, 'miss');
+  assert.deepEqual(missed.case.belt.map(row => row.id), ['milk']);
+  await page.reload();
+  const milk = await actions(page, ['scan:milk', 'pay']);
   checkReview(milk, true);
   assert.ok(milk.case.receipt.some(row => /йогурт/i.test(row.label) && row.qty === 2));
   assert.ok(milk.case.receipt.some(row => /молоко/i.test(row.label) && row.qty === 1));
@@ -189,10 +194,10 @@ async function negativeFlow(browser) {
   const {page, code} = await enter(browser, 'cashier');
   checkReview(await actions(page, cashierTraining), true);
   await next(page);
-  const bad = await actions(page, ['pay']);
+  const bad = await actions(page, [...register.coffeeScans, 'pay']);
   checkReview(bad, false);
   assert.match(bad.case.outcome.text, /340\s*₽/);
-  assert.match(bad.case.outcome.text, /734\s*₽/);
+  assert.match(bad.case.outcome.text, /1\s*074\s*₽/);
   await checkVisibleReview(page, bad);
   await capture(page, 'overcharge');
   const retry = await submit(page, '/api/retry', () => page.locator('[data-go=retry]').click());

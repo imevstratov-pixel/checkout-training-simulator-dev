@@ -128,10 +128,13 @@
     nav.className = "step-navigation";
     nav.setAttribute("aria-label", "Переход между шагами");
     if (cursor === -1) {
-      const undo = live.screen === "case" && live.case?.canUndo;
-      nav.append(button(undo ? "undo" : "back", undo ? "Отменить действие" : "Предыдущий экран",
-        undo ? "Отменить последний шаг в этой покупке" : "Посмотреть предыдущий экран"));
-      if (undo) nav.append(button("previous", "Предыдущий экран"));
+      if (app.querySelector("[data-confirm-payment]")) {
+        nav.append(button("cancel", "Назад", "Вернуться к чеку"));
+      } else {
+        const undo = live.screen === "case" && live.case?.canUndo;
+        nav.append(button(undo ? "previous" : "back", "Назад", "Посмотреть предыдущий экран"));
+        if (undo) nav.append(button("undo", "Отменить шаг", "Отменить последнее действие"));
+      }
     } else {
       for (const control of app.querySelectorAll("button,input,textarea,select")) control.disabled = true;
       const info = document.createElement("p");
@@ -147,9 +150,14 @@
     }
     nav.addEventListener("click", event => {
       const action = event.target.closest("[data-nav]")?.dataset.nav;
-      if (action) { event.stopPropagation(); void go(action); }
+      if (!action) return;
+      event.stopPropagation();
+      if (action === "cancel") app.querySelector("[data-cancel-payment]").click();
+      else void go(action);
     });
-    app.prepend(nav);
+    const row = app.querySelector(".session-row");
+    if (row && cursor === -1) row.prepend(nav);
+    else app.prepend(nav);
   }
 
   window.addEventListener("popstate", event => {

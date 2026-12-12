@@ -2,6 +2,7 @@
 // Example: node tests/pages-smoke.cjs https://user.github.io/project/
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
 
 if (!process.argv[2]) throw Error('Pass the GitHub Pages or local static preview URL.');
 const base = new URL(process.argv[2]);
@@ -43,8 +44,11 @@ async function checkWidth(page) {
 }
 
 async function actions(page, ids) {
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
   for (const id of ids) {
-    await page.locator('[data-action="' + id + '"]').click();
+    const button = await register.prepareAction(page, id);
+    if (touch) await button.tap();
+    else await button.click();
     await checkWidth(page);
   }
 }
@@ -54,7 +58,7 @@ function heading(page, text) { return page.getByRole('heading', {name: text, exa
 async function cashier(browser) {
   const page = await openPage(browser, true);
   await page.locator('[data-role=cashier]').click();
-  await actions(page, ['hint','inspect','dec:rice']);
+  await actions(page, ['hint','inspect',...register.rice]);
   await page.locator('[data-nav=undo]').click();
   assert.match(await page.locator('.total').innerText(), /180\s*₽/);
   await actions(page,['dec:rice','pay']);
@@ -66,17 +70,24 @@ async function cashier(browser) {
   await next(page);
   await heading(page, 'Хлеб и кофе');
   assert.equal(await page.locator('[data-action=hint]').count(), 0);
-  await actions(page, ['pay']);
+  await actions(page, [...register.coffeeScans, 'pay']);
   await heading(page, 'Покупатель переплатил');
   await page.getByText(/Переплата — 340 ₽/).waitFor();
   await page.locator('[data-go=retry]').click();
-  await actions(page, ['ask', 'escalate', 'dec:coffee', 'pay']);
+  await actions(page, ['ask', 'escalate', ...register.coffee, 'pay']);
+  // The card animation can still be playing. Refreshing now must keep this payment.
+  const paid = await page.evaluate(() => window.pagesLearner.request('state'));
+  assert.equal(paid.screen, 'review', 'A card touch must commit the receipt before the animation finishes');
+  assert.equal(paid.case.total, 734);
   await page.reload();
   await heading(page, 'Чек совпал с покупкой');
+  const resumed = await page.evaluate(() => window.pagesLearner.request('state'));
+  assert.equal(resumed.revision, paid.revision, 'Reload must not re-submit payment');
+  assert.equal(resumed.attemptNo, 2);
   await page.locator('.paid-details summary').click();
-  assert.match(await page.locator('.total').innerText(), /394\s*₽/);
+  assert.match(await page.locator('.total').innerText(), /734\s*₽/);
   await next(page);
-  await actions(page, ['inspect', 'inc:milk', 'pay']);
+  await actions(page, [...register.dairy, 'pay']);
   await heading(page, 'Чек совпал с покупкой');
   await page.locator('.paid-details summary').click();
   assert.match(await page.locator('.total').innerText(), /180\s*₽/);

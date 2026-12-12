@@ -24,6 +24,7 @@ async function request(path, data) {
     options.method = "POST";
     options.headers = {"Content-Type": "application/json"};
     options.body = JSON.stringify(data);
+    if (path === "action" && data.id === "pay") options.keepalive = true;
   }
   const {response, payload} = await fetchJSON("/api/" + path, options);
   if (!response.ok) {
@@ -99,9 +100,9 @@ function welcome() {
     '<div class="role-body"><h2>' + roles[role] + '</h2><p>' + description + '</p><button class="strong" data-fluid-button="primary" data-role="' +
     role + '">' + label + '</button></div></section>';
   return '<div class="welcome-intro">' + heading("Выберите роль") +
-    '<p class="intro">На тренировке можно взять подсказку. Затем вы разберёте две покупки самостоятельно.</p></div><div class="roles">' +
-    card("cashier", "Покупатель готов платить. Сверьте товары на ленте с чеком.", "Встать за кассу") +
-    card("admin", "Покупатель вернулся с чеком. Разберитесь, за что он заплатил и что забрал.", "Помочь покупателю") +
+    '<p class="intro">Одна тренировка с подсказкой и две самостоятельные покупки.</p></div><div class="roles">' +
+    card("cashier", "Проведите товары через сканер, проверьте чек и примите оплату.", "Встать за кассу") +
+    card("admin", "Сверьте покупку с оплаченным чеком и помогите покупателю.", "Помочь покупателю") +
     '</div><p class="data-note">' + (isPages
       ? 'Этот браузер запомнит, где вы остановились, и сохранит ваши ответы.'
       : 'Автор и заказчик видят в отчёте ваш код, действия, время, подсказки, отзывы и результаты.') + '</p>';
@@ -129,61 +130,6 @@ function receipt(c) {
     money(c.total) + '</strong></div><div class="barcode" aria-hidden="true"></div></section>';
 }
 
-function terminal(c, cashier, actions) {
-  const selected = c.receipt.find(item => item.id === c.selectedRow);
-  let controls;
-  if (cashier) {
-    const rows = c.receipt.map(item => '<li><span>' + escapeHTML(item.label) + '</span><div class="stepper" role="group" aria-label="Количество · ' +
-      escapeHTML(item.label) + '">' + quantityButton(actions.get("dec:" + item.id), "−") + '<span>' + item.qty +
-      '</span>' + quantityButton(actions.get("inc:" + item.id), "+") + '</div></li>').join("");
-    const missing = c.actions.filter(a => a.id.startsWith("inc:") && !c.receipt.some(item => a.id === "inc:" + item.id));
-    controls = '<ul class="pos-lines">' + rows + '</ul><div class="scanner-actions"><button type="button" data-scanner aria-haspopup="dialog">' +
-      '<span class="scan-icon" aria-hidden="true"></span>Сканировать товар</button>' +
-      missing.map(a => actionButton(a, "scan", "Сканировать «" + a.label.split(" · ").at(-1) + "»")).join("") +
-      '</div><div class="decision-actions">' + actionButton(actions.get("pay"), "strong", "Принять оплату") +
-      (actions.has("escalate") ? actionButton(actions.get("escalate"), "secondary", "Позвать администратора") : "") + '</div>';
-  } else {
-    const options = c.actions.filter(a => /^(qty:|procedure:|say:)/.test(a.id));
-    const pick = c.actions.filter(a => a.id.startsWith("row:"));
-    const question = !selected ? "Какую строку чека проверить?" : options[0]?.id.startsWith("qty:") ?
-      "Выберите количество для операции" : options[0]?.group;
-    controls = '<h3 class="pos-question">' + escapeHTML(question) + '</h3><div class="decision-actions">' +
-      pick.map(a => actionButton(a, "choice", a.label + " · " + c.receipt.find(item => a.id === "row:" + item.id).qty + " шт. в чеке")).join("") +
-      options.map(a => actionButton(a, "choice")).join("") +
-      (actions.has("reselect") ? actionButton(actions.get("reselect"), "secondary", "Выбрать другую строку") : "") + '</div>';
-  }
-  const screen = '<div class="pos-screen"><span>' + (cashier ? 'К оплате' : 'Оплаченный чек') + '</span><strong class="amount">' +
-    money(c.total) + '</strong><span class="screen-detail">' + (selected ? 'Строка · ' + escapeHTML(selected.label) :
-      c.receipt.map(item => escapeHTML(item.label) + ' × ' + item.qty).join("  /  ") || "Чек пуст") + '</span></div>';
-  return '<section class="decision" data-terminal><div class="pos-title"><span class="pilot" aria-hidden="true"></span><h2>' +
-    (cashier ? 'Касса' : 'Касса администратора') + '</h2></div>' + screen + controls + '</section>';
-}
-
-function openScanner() {
-  const dialog = document.createElement("dialog");
-  dialog.className = "scanner-dialog";
-  dialog.setAttribute("aria-labelledby","scanner-title");
-  const options = state.case.actions.filter(a => a.id.startsWith("inc:"));
-  dialog.innerHTML = '<h2 id="scanner-title">Сканер товаров</h2><p>' + (options.length ? 'Нажмите на товар. В чеке появится ещё одна штука.' :
-    'Сейчас добавить товар нельзя. Закройте сканер и сверьтесь с чеком.') + '</p><div class="decision-actions">' +
-    options.map(a => '<button data-scan="' + escapeHTML(a.id) + '">' + escapeHTML(a.label.split(" · ").at(-1)) + '</button>').join("") +
-    '</div><button data-close>Закрыть сканер</button>';
-  const trigger = app.querySelector("[data-scanner]");
-  dialog.addEventListener("close", () => { dialog.remove(); if (trigger.isConnected) trigger.focus(); }, {once:true});
-  dialog.addEventListener("click", event => {
-    const choice = event.target.closest("button");
-    if (!choice) return;
-    dialog.close();
-    if (choice.dataset.scan) void guarded(async () => {
-      const updated = await request("action",{id:choice.dataset.scan, revision:state.revision});
-      render(updated);
-      app.querySelector("[data-scanner]")?.focus({preventScroll:true});
-    });
-  });
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
 function evidence(c) {
   if (!c.evidence.length) return "";
   return '<dl class="facts">' + c.evidence.map(fact =>
@@ -200,33 +146,29 @@ function hintButton(open) {
 
 function interaction(s) {
   const c = s.case;
-  const cashier = s.role === "cashier";
+  const training = c.actions.some(action => action.id === "hint");
   const currentHint = hint && hint.code === s.participantCode && hint.revision === s.revision;
-  const actions = new Map(c.actions.map(action => [action.id, action]));
-  const checks = c.actions.filter(action => ["ask","inspect","bag","counter"].includes(action.id));
-  return progress(s.stage) + '<div class="case-heading">' + heading(c.title) +
-    (actions.has("hint") ? hintButton(Boolean(currentHint && hint.open)) : '') + '</div>' +
-    (currentHint && hint.open ? '<p class="note hint-card">' + escapeHTML(c.note) + '</p>' : '') +
-    '<article class="desk"><div class="case-context"><div class="conversation">' + scene(s.role) +
-    '<blockquote><span>Покупатель</span><p>«' + escapeHTML(c.quote.replace(/\.$/, "")) + '»</p></blockquote></div>' +
-    '<section class="checks"><h2>' + (checks.length ? 'Сверьте покупку' : 'Что вы проверили') + '</h2>' + evidence(c) +
-    (checks.length ? '<div class="actions">' + checks.map(a => actionButton(a)).join("") + '</div>' : '') +
-    '</section></div><div class="workstation">' + terminal(c, cashier, actions) +
-    (c.note && !currentHint ? '<p class="note action-note">' + escapeHTML(c.note) + '</p>' : '') +
-    '</div><div class="ticket-tray">' + receipt(c) + '</div></article>';
+  const paying = register.isPaying(s);
+  return '<div class="session-row">' + progress(s.stage) + '<div class="utilities">' +
+    (s.role === "cashier" ? register.soundButton() : '') +
+    (training && !paying ? hintButton(Boolean(currentHint && hint.open)) : '') + '</div></div>' +
+    (currentHint && hint.open && !paying ? '<p class="note hint-card">' + escapeHTML(c.note) + '</p>' : '') +
+    register.workspace(s, currentHint);
 }
 
 function review(s) {
   const c = s.case;
   const out = c.outcome;
   const next = ["Начать первую покупку", "Начать вторую покупку", "Посмотреть результат"][s.stage];
-  return progress(s.stage) + '<div class="reading">' + heading("Разбор покупки") +
-    '<section class="frame outcome"><h2>' + escapeHTML(out.title) + '</h2><p>' + escapeHTML(out.text) + '</p></section>' +
-    Reflection.recall(s) + '<details class="frame paid-details"><summary>Посмотреть оплаченный чек</summary>' +
-    receipt({...c,receiptTitle:"Оплаченный чек"}) + '</details>' + Reflection.moduleSurvey(s) +
-    '<div class="actions review-nav"><button class="strong" data-fluid-button="primary" data-go="next">' + next +
-    '</button><button data-go="retry">Повторить покупку</button></div>' +
-    (s.stage > 0 ? '<p class="meta">После повтора результат первой попытки сохранится.</p>' : '') + '</div>';
+  return '<div class="session-row">' + progress(s.stage) + '</div>' +
+    '<div class="reading walkthrough">' + heading("Разбор покупки") +
+    '<section class="frame outcome ' + (out.success ? 'correct' : 'mismatch') + '"><h2>' + escapeHTML(out.title) +
+    '</h2><p>' + escapeHTML(out.text) + '</p><details class="paid-details"><summary>Посмотреть оплаченный чек</summary>' +
+    receipt({...c,receiptTitle:"Оплаченный чек"}) + '</details></section>' + Reflection.recall(s) +
+    '<div class="review-controls"><div class="actions review-nav"><button class="strong" data-fluid-button="primary" data-go="next">' + next +
+    '</button><button data-fluid-button="secondary" data-go="retry">Повторить покупку</button></div>' +
+    (s.stage > 0 ? '<p class="meta">Результат первой попытки сохранится.</p>' : '') + '</div>' +
+    Reflection.moduleSurvey(s) + '</div>';
 }
 
 function finish(s) {
@@ -234,10 +176,11 @@ function finish(s) {
   const entries = s.summary.map(item => '<li><strong>' + escapeHTML(item.title) + '</strong><span>Первая попытка — ' +
     (item.firstSuccess ? 'зачёт' : 'ошибка') + (item.attempts > 1 ? '. Всего попыток — ' + item.attempts +
     '. Последняя — ' + (item.lastSuccess ? 'зачёт' : 'ошибка') : '') + '.</span></li>').join("");
-  return progress(3) + '<div class="reading">' + heading("Ваш результат") +
+  return '<div class="session-row">' + progress(3) + '</div><div class="reading">' + heading("Ваш результат") +
     '<section class="frame"><h2>' + (passed ? 'Вы справились с обеими покупками с первого раза' : 'Как прошли две покупки') +
-    '</h2><ul class="summary-list">' + entries + '</ul></section>' + Reflection.finalSurvey(s) +
-    '<div class="actions"><button class="strong" data-fluid-button="primary" data-go="reset">Закончить обучение</button>' + dashboardLink() + '</div></div>';
+    '</h2><ul class="summary-list">' + entries + '</ul></section>' +
+    '<div class="actions"><button class="strong" data-fluid-button="primary" data-go="reset">Закончить обучение</button>' + dashboardLink() + '</div>' +
+    Reflection.finalSurvey(s) + '</div>';
 }
 
 function render(next, replaceEntry = false) {
@@ -248,7 +191,11 @@ function draw(next) {
   const previous = state;
   const moved = !previous || next.screen !== previous.screen || next.stage !== previous.stage ||
     (next.screen === "case" && next.attemptNo !== previous.attemptNo);
-  const focusKey = document.activeElement?.dataset.action;
+  const before = document.activeElement?.dataset;
+  const focusKey = before?.action || before?.unit;
+  const assistOpen = !moved && app.querySelector("[data-assist]")?.open;
+  register.sync(next);
+  app.dataset.screen = next.screen;
   state = next;
   const fragment = next.role ? '#' + next.role + '/' + next.stage + '/' + next.screen : (finishedHere ? '#completed' : '#welcome');
   offerReview(fragment);
@@ -266,27 +213,25 @@ function draw(next) {
   window.checkoutNavigation.decorate(app);
   app.setAttribute("aria-busy","false");
   document.title = (app.querySelector("h1")?.textContent || "Тренажёр") + " — Учебная касса";
+  const assist = app.querySelector("[data-assist]");
+  if (assist && assistOpen) assist.open = true;
   if (moved) {
     if (previous) app.querySelector("h1")?.focus({preventScroll:true});
     window.scrollTo(0,0);
-  } else if (focusKey) {
-    const sameButton = app.querySelector('[data-action="' + CSS.escape(focusKey) + '"]');
-    if (sameButton) sameButton.focus({preventScroll:true});
-    else if (state.screen === "case") {
-      let target;
-      if (["ask","inspect","bag","counter"].includes(focusKey)) {
-        target = app.querySelector(".checks [data-action]") || app.querySelector(".decision [data-action]");
-      } else {
-        target = app.querySelector(".decision-actions .choice") || app.querySelector(".stepper [data-action]") ||
-          app.querySelector("[data-scanner]");
-      }
-      target?.focus({preventScroll:true});
-      if (target && (target.getBoundingClientRect().bottom > innerHeight || target.getBoundingClientRect().top < 70)) {
-        target.scrollIntoView({block:"center"});
-      }
+  } else if (focusKey || before?.scanner !== undefined || before?.nav) {
+    const same = focusKey && app.querySelector('[data-action="' + CSS.escape(focusKey) + '"]:not(:disabled)');
+    const nav = before?.nav && app.querySelector('[data-nav="' + CSS.escape(before.nav) + '"]');
+    const scan = focusKey?.startsWith("scan:") || before?.scanner !== undefined;
+    const followup = scan ? ".unit:not(:disabled),.till-name h2" :
+      (state.case?.selectedRow ? ".admin-decision .choice" : ".findings .actions button,.admin-decision .choice,.unit:not(:disabled),.stepper [data-action],[data-confirm-payment]");
+    const target = same || nav || app.querySelector(followup);
+    target?.focus({preventScroll:true});
+    if (target && (target.getBoundingClientRect().bottom > innerHeight || target.getBoundingClientRect().top < 55)) {
+      target.scrollIntoView({block:"center"});
     }
   }
-  announce.textContent = state.screen === "case" ? (state.case.note || "") : "";
+  announce.textContent = state.screen === "case" ? (state.case.note || "") +
+    (state.case.scanResult ? " Итого " + money(state.case.total) + "." : "") : "";
 }
 
 function grid(headers, rows, empty) {
@@ -358,12 +303,18 @@ async function guarded(operation) {
   } finally { pending = false; }
 }
 
+register.bind();
 app.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button || button.type === "submit" && button.form) return;
-  if (button.hasAttribute("data-scanner")) { openScanner(); return; }
+  if (button.disabled || pending || register.handle(button)) return;
   if (button.dataset.ui === "restart") { markFinished(false); render(state); return; }
-  const {role,action,go} = button.dataset;
+  const {role,go} = button.dataset;
+  const action = button.dataset.action || button.dataset.unit;
+  if (button.hasAttribute("data-confirm-payment") || action?.startsWith("scan:")) {
+    void guarded(() => register.commit(button, action || "pay"));
+    return;
+  }
   if (!role && !action && !go) return;
   void guarded(async () => {
     if (go === "logout") { await request("logout",{}); location.assign("/staff"); return; }
@@ -408,7 +359,13 @@ void guarded(async () => {
     report(payload, true);
   } else if (isPages && isReview) {
     if (location.hash === "#welcome" || location.hash === "#completed") markFinished(location.hash === "#completed");
-    render(history.state?.checkoutArchive ? await request("state") :
+    // The card can be saved before its animation replaces #.../case with #.../review.
+    // Reload that same live attempt without creating a fresh example from the stale URL.
+    const saved = await request("state");
+    const sameAttempt = saved.participantCode && history.state?.checkoutParticipant === saved.participantCode &&
+      history.state.checkoutScreen === [saved.role,saved.stage,saved.attemptNo,"case"].join("/");
+    const justPaid = sameAttempt && saved.screen === "review" && location.hash === "#" + saved.role + "/" + saved.stage + "/case";
+    render(history.state?.checkoutArchive || justPaid ? saved :
       await window.pagesLearner.openReviewScreen(location.hash === "#completed" ? "#welcome" : location.hash));
   }
   else if (path === "/staff") login();

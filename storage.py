@@ -7,7 +7,7 @@ import sqlite3
 import cases
 
 ROLES = ("cashier", "admin")
-CASE_VERSION = "wireframe-1"
+CASE_VERSION = "simulator-2"
 
 
 class RequestError(Exception):

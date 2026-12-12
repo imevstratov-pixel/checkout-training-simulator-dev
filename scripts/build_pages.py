@@ -37,21 +37,21 @@ def sample_report():
 
                 if profile in ("open", "retry"):
                     purchase("hint")
-                purchase("inspect", "dec:rice", "pay")
+                purchase("scan:rice", "dec:rice", "pay")
                 record("module-rating", score=3 + number % 3)
                 record("next")
                 if profile == "retry":
-                    purchase("pay")
+                    purchase("scan:coffee", "scan:coffee", "scan:bread", "pay")
                     record("retry")
-                purchase("inspect", "dec:coffee", "pay")
+                purchase("scan:coffee", "scan:coffee", "scan:bread", "dec:coffee", "pay")
                 record("module-rating", score=3 + (number + 1) % 3)
                 record("next")
                 if profile == "open":
                     continue
-                if profile == "miss":
-                    purchase("pay")
-                else:
-                    purchase("inspect", "inc:milk", "pay")
+                purchase("scan:yogurt", "scan:yogurt", "scan:milk")
+                if profile != "miss":
+                    purchase("scan:milk")
+                purchase("pay")
                 record("module-rating", score=3 if profile == "miss" else 5)
                 record("next")
                 record("survey", nps={"miss": 6, "pass": 9, "retry": 8}[profile])
@@ -64,7 +64,8 @@ def build():
     dest = ROOT / "docs"
     dest.mkdir(exist_ok=True)
     for name in ("app.js", "styles.css", "dashboard.js", "fluid-ui.js", "fluid-ui.css", "fluid-licenses.txt", "agentation.js", "navigation.js", "reflection.css",
-                 "reflection.js", "cashier-scene.webp", "admin-scene.webp"):
+                 "reflection.js", "cashier-scene.webp", "admin-scene.webp", "register.js", "register.css",
+                 "onest-cyrillic.woff2", "onest-latin.woff2", "onest-license.txt", "goods.webp", "customers.webp"):
         shutil.copyfile(ROOT / "static" / name, dest / name)
     shutil.copyfile(ROOT / "pages" / "learner.js", dest / "learner.js")
     with (dest / "cases-data.js").open("wb") as target:

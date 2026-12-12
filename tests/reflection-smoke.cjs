@@ -1,6 +1,14 @@
 // Run against a static preview or an isolated local server with the public browser stack.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
+const register = require('./register.cjs');
+
+async function payFor(page, product) {
+  const scan = await register.prepareAction(page, 'scan:' + product);
+  await scan.tap();
+  const card = await register.prepareAction(page, 'pay');
+  await card.tap();
+}
 
 async function main() {
   const base = new URL(process.argv[2]);
@@ -13,7 +21,7 @@ async function main() {
     const isPages = await page.locator('html').evaluate(el => el.hasAttribute('data-pages'));
     if (!isPages) {
       await page.locator('[data-role=cashier]').click();
-      await page.locator('[data-action=pay]').click();
+      await payFor(page, 'rice');
     }
     const rule = page.locator('.recall-rule');
     assert.equal(await rule.locator('summary').innerText(),'Сверить свой ответ');
@@ -25,8 +33,8 @@ async function main() {
     await page.reload();
     await page.locator('[data-module-score="4"][aria-pressed=true]').waitFor();
     await page.locator('[data-go=next]').click();
-    for (let i=0; i<2; i++) {
-      await page.locator('[data-action=pay]').click();
+    for (const product of ['bread','yogurt']) {
+      await payFor(page, product);
       await page.locator('.recall-rule summary').waitFor();
       await page.locator('[data-go=next]').click();
     }

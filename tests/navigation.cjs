@@ -2,6 +2,7 @@
 // node tests/navigation.cjs http://127.0.0.1:8765/ http://127.0.0.1:8781/
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const {prepareAction} = require("./register.cjs");
 
 async function check(browser, url) {
   const desktop = await browser.newContext({viewport:{width:360,height:780}});
@@ -11,7 +12,7 @@ async function check(browser, url) {
   const remote = async () => page.evaluate(async () => document.documentElement.hasAttribute("data-pages")
     ? window.pagesLearner.request("state")
     : (await fetch("/api/state")).json());
-  const action = id => page.locator('[data-action="' + id + '"]').first().click();
+  const action = async id => (await prepareAction(page, id)).click();
   const nav = id => page.locator('[data-nav="' + id + '"]').first().click();
   const heading = title => page.getByRole("heading",{name:title,exact:true}).first().waitFor();
   const ready = () => page.waitForFunction(() => document.getElementById("app").getAttribute("aria-busy") === "false");
@@ -25,13 +26,20 @@ async function check(browser, url) {
   await nav("undo");
   await page.waitForFunction(() => !document.querySelector('[data-nav="undo"]'));
   assert.equal((await remote()).case.hintUsed, true, "Undo preserves historical hint use");
+  await action("scan:rice");
+  await page.locator('[data-action="dec:rice"]').waitFor();
+  assert.equal((await remote()).case.total, 180);
   await action("dec:rice");
-  await page.waitForFunction(() => !!document.querySelector('[data-nav="undo"]'));
+  await page.locator('.total').getByText(/90\s*₽/).waitFor();
   assert.equal((await remote()).case.total, 90);
   await page.reload();
   await nav("undo");
-  await page.waitForFunction(() => !document.querySelector('[data-nav="undo"]'));
+  await page.locator('.total').getByText(/180\s*₽/).waitFor();
   assert.equal((await remote()).case.total, 180);
+  await nav("undo");
+  await page.locator('[data-action="scan:rice"]').waitFor();
+  assert.equal((await remote()).case.total, 0, "Undo restores both the belt and empty receipt");
+  await action("scan:rice");
   await action("pay");
   await heading("Разбор покупки");
   const failed = await remote();
@@ -53,7 +61,8 @@ async function check(browser, url) {
   assert.ok(await page.locator('[data-go="next"]').isDisabled());
   await page.goForward();
   await heading("Хлеб и кофе");
-  assert.ok(await page.locator('[data-action="pay"]').isEnabled());
+  assert.ok(await page.locator('[data-action="scan:bread"]').isEnabled());
+  assert.ok(await page.locator('[data-action="pay"]').isDisabled(), "An empty receipt is not payable");
   const control = await remote();
   assert.equal(control.stage,1);
   assert.equal(control.attemptNo,1);
