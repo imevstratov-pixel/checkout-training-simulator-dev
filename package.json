@@ -3,12 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build:agentation": "node scripts/build-agentation.mjs"
+    "build:agentation": "node scripts/build-agentation.mjs",
+    "build:ui": "node scripts/build-ui.mjs"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
     "agentation": "3.1.2",
     "esbuild": "0.28.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.5.3",
+    "@radix-ui/react-tabs": "^1.2.4",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.91.0",
+    "motion": "^15.0.2"
   }
 }

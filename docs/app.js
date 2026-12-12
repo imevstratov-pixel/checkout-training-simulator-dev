@@ -71,24 +71,32 @@ function scene(role, extra = "") {
     (cashier ? 'Кассир за прилавком разговаривает с покупателем' : 'Покупательница показывает администратору чек') + '">';
 }
 
+const dashboardURL = "./?" + (isReview ? "review=1&" : "") + "example=report";
+const dashboardLink = () => '<a class="report-link" data-dashboard href="' + dashboardURL + '">Дашборд · демо</a>';
+const headerDashboard = document.querySelector(".mast [data-dashboard]");
+headerDashboard.href = dashboardURL;
+if (params.get("example") === "report") headerDashboard.setAttribute("aria-current", "page");
+
 function welcome() {
   if (finishedHere) return '<div class="reading completed">' + heading("Обучение закончено") +
     '<p>Вы прошли тренировку и две самостоятельные покупки. Можно закрыть эту вкладку.</p>' +
-    '<div><button data-ui="restart">Выбрать роль для нового прохождения</button></div></div>';
-  const card = (role, description, label) => '<section class="frame role">' + scene(role) + '<div class="role-body"><h2>' +
-    roles[role] + '</h2><p>' + description + '</p><button class="strong" data-role="' + role + '">' + label + '</button></div></section>';
+    '<div class="actions"><button data-fluid-button="secondary" data-ui="restart">Выбрать роль для нового прохождения</button>' +
+    dashboardLink() + '</div></div>';
+  const card = (role, description, label) => '<section class="role role-' + role + '">' + scene(role) +
+    '<div class="role-body"><h2>' + roles[role] + '</h2><p>' + description + '</p><button class="strong" data-fluid-button="primary" data-role="' +
+    role + '">' + label + '</button></div></section>';
   return '<div class="welcome-intro">' + heading("Выберите роль") +
     '<p class="intro">Одна тренировка с подсказкой и две покупки, которые вы проведёте сами.</p></div><div class="roles">' +
-    card("cashier", "Проверьте товары и количество в чеке до оплаты.", "Начать как кассир") +
-    card("admin", "Разберитесь с покупкой, за которую уже заплатили.", "Начать как администратор") +
+    card("cashier", "Сверьте товары на ленте с чеком и примите оплату.", "Начать как кассир") +
+    card("admin", "Разберитесь с чеком, за который покупатель уже заплатил.", "Начать как администратор") +
     '</div><p class="data-note">' + (isPages
       ? 'Прогресс и ответы на опросы сохраняются в этом браузере.'
       : 'Под кодом участника сохраняются действия, время, подсказки, ответы на опросы и результаты. Отчёт доступен автору проекта и заказчику.') + '</p>';
 }
 
 function actionButton(action, extra = "", label = action.label) {
-  return '<button data-action="' + escapeHTML(action.id) + '" class="' + extra + '">' +
-    escapeHTML(label) + '</button>';
+  return '<button type="button" data-action="' + escapeHTML(action.id) + '" data-fluid-button="' +
+    (extra === "strong" ? "primary" : "secondary") + '" class="' + extra + '">' + escapeHTML(label) + '</button>';
 }
 
 function quantityButton(action, symbol) {
@@ -97,27 +105,67 @@ function quantityButton(action, symbol) {
     escapeHTML(action.label) + '">' + symbol + '</button>';
 }
 
-function receipt(c, available = new Map(), editable = false, admin = false) {
-  const entries = c.receipt.map(item => {
-    const pick = available.get("row:" + item.id);
-    const qty = editable ? '<div class="stepper" role="group" aria-label="Количество · ' + escapeHTML(item.label) + '">' +
-      quantityButton(available.get("dec:" + item.id), "−") + '<span>' + item.qty + '</span>' +
-      quantityButton(available.get("inc:" + item.id), "+") + '</div>' : '<span class="receipt-qty">' + item.qty + ' шт.</span>';
-    return '<li class="ticket-line"><div class="item"><strong>' + escapeHTML(item.label) + '</strong><small>' +
-      money(item.price) + ' за шт.</small></div>' + qty + '<strong class="row-total">' + money(item.qty * item.price) +
-      '</strong>' + (admin && pick ? '<button class="pick" data-action="' + escapeHTML(pick.id) +
-      '" aria-label="Выбрать строку: ' + escapeHTML(item.label) + '">Выбрать строку</button>' : '') + '</li>';
-  }).join("");
-  const missing = editable ? c.actions.filter(action => action.id.startsWith("inc:") &&
-    !c.receipt.some(item => action.id === "inc:" + item.id)).map(action => {
-    const product = action.label.split(" · ").at(-1);
-    return actionButton(action, "scan", "Сканировать товар · " + product);
-  }).join("") : "";
-  return '<section class="frame ticket"><h2>' + escapeHTML(c.receiptTitle) + '</h2>' +
-    (editable ? '<p class="meta">Измените количество кнопками − и +.</p>' : '') +
-    '<ul class="ticket-lines">' + (entries || '<li>В чеке пока нет товаров.</li>') + '</ul>' +
-    (missing ? '<div class="actions scan-options">' + missing + '</div>' : '') +
-    '<div class="total"><span>Итого</span><strong>' + money(c.total) + '</strong></div></section>';
+function receipt(c) {
+  const entries = c.receipt.map(item => '<li class="ticket-line"><span>' + escapeHTML(item.label) +
+    '<small>' + item.qty + ' × ' + money(item.price) + '</small></span><b>' + money(item.qty * item.price) + '</b></li>').join("");
+  return '<section class="ticket"><h2>' + escapeHTML(c.receiptTitle) + '</h2><ul class="ticket-lines">' +
+    (entries || '<li>В чеке пока нет товаров.</li>') + '</ul><div class="total"><span>Итого</span><strong>' +
+    money(c.total) + '</strong></div><div class="barcode" aria-hidden="true"></div></section>';
+}
+
+function terminal(c, cashier, actions) {
+  const selected = c.receipt.find(item => item.id === c.selectedRow);
+  let controls;
+  if (cashier) {
+    const rows = c.receipt.map(item => '<li><span>' + escapeHTML(item.label) + '</span><div class="stepper" role="group" aria-label="Количество · ' +
+      escapeHTML(item.label) + '">' + quantityButton(actions.get("dec:" + item.id), "−") + '<span>' + item.qty +
+      '</span>' + quantityButton(actions.get("inc:" + item.id), "+") + '</div></li>').join("");
+    const missing = c.actions.filter(a => a.id.startsWith("inc:") && !c.receipt.some(item => a.id === "inc:" + item.id));
+    controls = '<ul class="pos-lines">' + rows + '</ul><div class="scanner-actions"><button type="button" data-scanner aria-haspopup="dialog">' +
+      '<span class="scan-icon" aria-hidden="true"></span>Сканер товаров</button>' +
+      missing.map(a => actionButton(a, "scan", "Сканировать · " + a.label.split(" · ").at(-1))).join("") +
+      '</div><div class="decision-actions">' + actionButton(actions.get("pay"), "strong", "Принять оплату") +
+      (actions.has("escalate") ? actionButton(actions.get("escalate"), "secondary", "Позвать администратора") : "") + '</div>';
+  } else {
+    const options = c.actions.filter(a => /^(qty:|procedure:|say:)/.test(a.id));
+    const pick = c.actions.filter(a => a.id.startsWith("row:"));
+    const question = !selected ? "Какую строку чека проверить?" : options[0]?.id.startsWith("qty:") ?
+      "Сколько штук будете возвращать или выдавать?" : options[0]?.group;
+    controls = '<h3 class="pos-question">' + escapeHTML(question) + '</h3><div class="decision-actions">' +
+      pick.map(a => actionButton(a, "choice", a.label + " · " + c.receipt.find(item => a.id === "row:" + item.id).qty + " шт. в чеке")).join("") +
+      options.map(a => actionButton(a, "choice")).join("") +
+      (actions.has("reselect") ? actionButton(actions.get("reselect"), "secondary", "Выбрать другую строку") : "") + '</div>';
+  }
+  const screen = '<div class="pos-screen"><span>' + (cashier ? 'К оплате' : 'Оплаченный чек') + '</span><strong class="amount">' +
+    money(c.total) + '</strong><span class="screen-detail">' + (selected ? 'Строка · ' + escapeHTML(selected.label) :
+      c.receipt.map(item => escapeHTML(item.label) + ' × ' + item.qty).join("  /  ") || "Чек пуст") + '</span></div>';
+  return '<section class="decision" data-terminal><div class="pos-title"><span class="pilot" aria-hidden="true"></span><h2>' +
+    (cashier ? 'Решение на кассе' : 'Решение по обращению') + '</h2></div>' + screen + controls + '</section>';
+}
+
+function openScanner() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "scanner-dialog";
+  dialog.setAttribute("aria-labelledby","scanner-title");
+  const options = state.case.actions.filter(a => a.id.startsWith("inc:"));
+  dialog.innerHTML = '<h2 id="scanner-title">Сканер товаров</h2><p>' + (options.length ? 'Выберите товар, чтобы добавить одну штуку в чек.' :
+    'Сейчас добавить нечего. Закройте сканер и сверьте покупку с чеком.') + '</p><div class="decision-actions">' +
+    options.map(a => '<button data-scan="' + escapeHTML(a.id) + '">' + escapeHTML(a.label.split(" · ").at(-1)) + '</button>').join("") +
+    '</div><button data-close>Закрыть сканер</button>';
+  const trigger = app.querySelector("[data-scanner]");
+  dialog.addEventListener("close", () => { dialog.remove(); if (trigger.isConnected) trigger.focus(); }, {once:true});
+  dialog.addEventListener("click", event => {
+    const choice = event.target.closest("button");
+    if (!choice) return;
+    dialog.close();
+    if (choice.dataset.scan) void guarded(async () => {
+      const updated = await request("action",{id:choice.dataset.scan, revision:state.revision});
+      render(updated);
+      app.querySelector("[data-scanner]")?.focus({preventScroll:true});
+    });
+  });
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 function evidence(c) {
@@ -140,26 +188,16 @@ function interaction(s) {
   const currentHint = hint && hint.code === s.participantCode && hint.revision === s.revision;
   const actions = new Map(c.actions.map(action => [action.id, action]));
   const checks = c.actions.filter(action => ["ask","inspect","bag","counter"].includes(action.id));
-  const decisionOptions = c.actions.filter(action => /^(qty:|procedure:|say:)/.test(action.id));
-  const selectedLine = c.receipt.find(item => item.id === c.selectedRow);
-  const adminStep = decisionOptions[0]?.group || "Выберите в чеке товар, с которым разбираетесь.";
-  const decision = cashier ? '<p>Сумма к списанию</p><strong class="amount">' + money(c.total) +
-    '</strong><div class="decision-actions">' + actionButton(actions.get("pay"), "strong", "Принять оплату") +
-    (actions.has("escalate") ? actionButton(actions.get("escalate"), "secondary", "Позвать администратора") : '') + '</div>'
-    : '<p>' + escapeHTML(adminStep) + '</p>' + (selectedLine ? '<p class="meta">Товар: ' + escapeHTML(selectedLine.label) + '</p>' : '') +
-      '<div class="decision-actions">' + decisionOptions.map(action => actionButton(action, "choice")).join("") +
-      (actions.has("reselect") ? actionButton(actions.get("reselect"), "secondary", "Выбрать другую строку") : '') + '</div>';
   return progress(s.stage) + '<div class="case-heading">' + heading(c.title) +
     (actions.has("hint") ? hintButton(Boolean(currentHint && hint.open)) : '') + '</div>' +
     (currentHint && hint.open ? '<p class="note hint-card">' + escapeHTML(c.note) + '</p>' : '') +
-    '<div class="conversation">' + scene(s.role) + '<blockquote><span>Покупатель</span><p>«' +
-    escapeHTML(c.quote.replace(/[.]$/, "")) + '»</p></blockquote></div>' +
-    '<div class="desk"><div class="stack"><section class="frame checks"><h2>Сверка покупки</h2>' + evidence(c) +
-    (checks.length ? '<div class="actions">' + checks.map(action => actionButton(action)).join("") + '</div>' : '') +
-    '</section>' + receipt(c,actions,cashier,!cashier) + '</div><div class="stack">' +
+    '<article class="desk"><div class="case-context"><div class="conversation">' + scene(s.role) +
+    '<blockquote><span>Покупатель</span><p>«' + escapeHTML(c.quote.replace(/[.]$/, "")) + '»</p></blockquote></div>' +
+    '<section class="checks"><h2>Сверка покупки</h2>' + evidence(c) +
+    (checks.length ? '<div class="actions">' + checks.map(a => actionButton(a)).join("") + '</div>' : '') +
+    '</section></div><div class="workstation">' + terminal(c, cashier, actions) +
     (c.note && !currentHint ? '<p class="note action-note">' + escapeHTML(c.note) + '</p>' : '') +
-    '<section class="frame decision"><h2>' + (cashier ? 'Решение на кассе' : 'Решение по обращению') + '</h2>' +
-    decision + '</section></div></div>';
+    '</div><div class="ticket-tray">' + receipt(c) + '</div></article>';
 }
 
 function review(s) {
@@ -170,7 +208,7 @@ function review(s) {
     '<section class="frame outcome"><h2>' + escapeHTML(out.title) + '</h2><p>' + escapeHTML(out.text) + '</p></section>' +
     Reflection.recall(s) + '<details class="frame paid-details"><summary>Посмотреть оплаченный чек</summary>' +
     receipt({...c,receiptTitle:"Оплаченный чек"}) + '</details>' + Reflection.moduleSurvey(s) +
-    '<div class="actions review-nav"><button class="strong" data-go="next">' + next +
+    '<div class="actions review-nav"><button class="strong" data-fluid-button="primary" data-go="next">' + next +
     '</button><button data-go="retry">Попробовать ещё раз</button></div>' +
     (s.stage > 0 ? '<p class="meta">Первая попытка сохранена. Повтор учитывается отдельно.</p>' : '') + '</div>';
 }
@@ -183,11 +221,11 @@ function finish(s) {
   return progress(3) + '<div class="reading">' + heading("Итог прохождения") +
     '<section class="frame"><h2>' + (passed ? 'Оба кейса сданы с первой попытки' : 'Контроль завершён') +
     '</h2><ul class="summary-list">' + entries + '</ul></section>' + Reflection.finalSurvey(s) +
-    '<div><button class="strong" data-go="reset">Закончить обучение</button></div></div>';
+    '<div class="actions"><button class="strong" data-fluid-button="primary" data-go="reset">Закончить обучение</button>' + dashboardLink() + '</div></div>';
 }
 
-function render(next) {
-  window.checkoutNavigation.show(next, draw, request, showError);
+function render(next, replaceEntry = false) {
+  window.checkoutNavigation.show(next, draw, request, showError, replaceEntry);
 }
 
 function draw(next) {
@@ -206,7 +244,9 @@ function draw(next) {
   }
   context.textContent = roles[state.role] || "";
   const pages = {welcome, case: interaction, review, finish};
+  window.checkoutUI?.dispose(app);
   app.innerHTML = pages[state.screen](state);
+  window.checkoutUI?.mount(app);
   window.checkoutNavigation.decorate(app);
   app.setAttribute("aria-busy","false");
   document.title = (app.querySelector("h1")?.textContent || "Тренажёр") + " — Учебная касса";
@@ -215,7 +255,20 @@ function draw(next) {
     window.scrollTo(0,0);
   } else if (focusKey) {
     const sameButton = app.querySelector('[data-action="' + CSS.escape(focusKey) + '"]');
-    sameButton?.focus({preventScroll:true});
+    if (sameButton) sameButton.focus({preventScroll:true});
+    else if (state.screen === "case") {
+      let target;
+      if (["ask","inspect","bag","counter"].includes(focusKey)) {
+        target = app.querySelector(".checks [data-action]") || app.querySelector(".decision [data-action]");
+      } else {
+        target = app.querySelector(".decision-actions .choice") || app.querySelector(".stepper [data-action]") ||
+          app.querySelector("[data-scanner]");
+      }
+      target?.focus({preventScroll:true});
+      if (target && (target.getBoundingClientRect().bottom > innerHeight || target.getBoundingClientRect().top < 70)) {
+        target.scrollIntoView({block:"center"});
+      }
+    }
   }
   announce.textContent = state.screen === "case" ? (state.case.note || "") : "";
 }
@@ -238,8 +291,16 @@ function login() {
 }
 
 function report(data, example = false) {
-  if (example) offerReview("", true);
-  context.textContent = example ? "Образец" : accounts[data.account] || "";
+  if (example) {
+    offerReview("", true);
+    context.textContent = "";
+    app.innerHTML = window.checkoutDashboard(data, isReview);
+    window.checkoutUI?.mount(app);
+    app.setAttribute("aria-busy","false");
+    document.title = "Пример отчёта — Учебная касса";
+    return;
+  }
+  context.textContent = accounts[data.account] || "";
   const metrics = data.roles.map(row => '<div class="frame"><h2>' + roles[row.role] + '</h2><p class="stats"><strong>' +
     (row.started ? escapeHTML(row.percent) + ' %' : 'Нет данных') + '</strong> · Сдали ' + row.passed + ' из ' +
     row.started + '</p><p>Не завершили контроль: ' + row.unfinished + '</p></div>').join("");
@@ -250,9 +311,8 @@ function report(data, example = false) {
     new Date(x.time).toLocaleString("ru-RU"), x.code, roles[x.role], namedStage(x.stage), x.choice || x.step,
     x.outcome == null ? "—" : x.outcome ? "Зачёт" : "Ошибка"
   ]);
-  const reportNav = example ? '<a href="' + (isReview ? './?review=1' : './') + '" class="button">К тренажёру</a>' : '<button data-go="logout">Выйти</button>';
-  app.innerHTML = '<div class="report"><div class="header-line">' + heading(example ? "Пример отчёта" : "Отчёт по прохождению") +
-    reportNav + '</div>' + (example ? '<p class="note">Здесь вымышленные участники и заранее подготовленные результаты.</p>' : '') +
+  app.innerHTML = '<div class="report"><div class="header-line">' + heading("Отчёт по прохождению") +
+    '<button data-go="logout">Выйти</button></div>' +
     '<p>Доля участников, сдавших оба контрольных кейса с первой попытки, среди всех начавших контроль.</p>' +
     '<div class="metrics">' + metrics + '</div>' + Reflection.report(data) + '<section class="frame"><h2>Ошибки по кейсам</h2>' +
     grid(["Роль","Кейс","Попытки","С ошибкой"], data.cases.filter(x => Number(x.stage) > 0).map(x =>
@@ -284,6 +344,7 @@ async function guarded(operation) {
 app.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button || button.type === "submit" && button.form) return;
+  if (button.hasAttribute("data-scanner")) { openScanner(); return; }
   if (button.dataset.ui === "restart") { markFinished(false); render(state); return; }
   const {role,action,go} = button.dataset;
   if (!role && !action && !go) return;
@@ -324,7 +385,7 @@ Reflection.bind({getState:()=>state, request, render, guarded});
 
 void guarded(async () => {
   const path = location.pathname.replace(/\/$/,"");
-  if (isPages && params.get("example") === "report") {
+  if (params.get("example") === "report") {
     const response = await fetch("./example-report.json");
     if (!response.ok) throw new Error("Не удалось открыть пример отчёта.");
     report(await response.json(), true);
@@ -343,4 +404,17 @@ if (isReview && (isPages || location.pathname === "/")) {
   toolbar.src = new URL("./agentation.js", location.href).href;
   toolbar.onerror = () => showError(new Error("Не удалось загрузить панель замечаний. Обновите страницу."));
   document.head.append(toolbar);
+}
+
+// A pasted review link already has its own browser-history entry.
+if (isPages && isReview && !params.has("example")) {
+  const openSharedScreen = () => void guarded(async () => {
+    const hash = location.hash;
+    markFinished(hash === "#completed");
+    render(await window.pagesLearner.openReviewScreen(hash === "#completed" ? "#welcome" : hash), true);
+  });
+  window.checkoutNavigation.openSharedScreen = openSharedScreen;
+  window.addEventListener("hashchange", event => {
+    if (event.newURL && !history.state?.checkoutScreen) openSharedScreen();
+  });
 }

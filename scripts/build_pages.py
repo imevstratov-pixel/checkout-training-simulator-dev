@@ -15,40 +15,55 @@ def sample_report():
     """Create illustrative results in memory, without opening a participant database."""
     with closing(storage.connect(":memory:")) as db:
         storage.initialize(db)
-        examples = [
-            ("cashier", [
-                ["inspect", "row:rice", "minus", "pay"],
-                ["inspect", "row:coffee", "minus", "pay"],
-                ["inspect", "row:milk", "plus", "pay"],
-            ]),
-            ("admin", [
-                ["bag", "counter", "row:tea", "qty:1", "procedure:refund", "say:refund"],
-                ["bag", "counter", "row:juice", "qty:1", "procedure:refund", "say:refund"],
-                [],
-            ]),
+        branches = [
+            ("Лесная", ["pass", "retry", "open", "pass", "miss"]),
+            ("Центральная", ["pass", "pass", "retry", "pass", "pass"]),
+            ("Вокзальная", ["retry", "miss", "open", "pass", "pass"]),
         ]
-        for number, (role, scenarios) in enumerate(examples, 1):
-            token = storage.start(db, None, role)
-            person = storage.lookup(db, token)
-            db.execute("UPDATE learners SET code=? WHERE id=?", (f"Пример-{number}", person["id"]))
-            for actions in scenarios:
-                for choice in actions:
-                    storage.update(db, storage.lookup(db, token), "action", {"id": choice})
-                if actions:
-                    storage.update(db, storage.lookup(db, token), "module-rating", {"score": 4 if role == "cashier" else 5})
-                    storage.update(db, storage.lookup(db, token), "next", {})
-            if role == "cashier":
-                storage.update(db, storage.lookup(db, token), "survey", {"nps": 9, "text": "Я сверил количество пачек с чеком."})
-        # These dates belong to the example, and stay stable between builds.
-        db.execute("""UPDATE events SET time =
-            strftime('%Y-%m-%dT%H:%M:%SZ', '2026-12-12 09:00:00', '+' || id || ' seconds')""")
-        return storage.report(db, "author")
+        stores = {}
+        for store_index, (name, profiles) in enumerate(branches, 1):
+            for number, profile in enumerate(profiles, 1):
+                token = storage.start(db, None, "cashier")
+                code = f"К-{store_index}{number:02d}"
+                stores[code] = name
+                db.execute("UPDATE learners SET code=? WHERE id=?", (code, storage.lookup(db, token)["id"]))
+
+                def record(route, **payload):
+                    storage.update(db, storage.lookup(db, token), route, payload)
+
+                def purchase(*actions):
+                    for choice in actions:
+                        record("action", id=choice)
+
+                if profile in ("open", "retry"):
+                    purchase("hint")
+                purchase("inspect", "dec:rice", "pay")
+                record("module-rating", score=3 + number % 3)
+                record("next")
+                if profile == "retry":
+                    purchase("pay")
+                    record("retry")
+                purchase("inspect", "dec:coffee", "pay")
+                record("module-rating", score=3 + (number + 1) % 3)
+                record("next")
+                if profile == "open":
+                    continue
+                if profile == "miss":
+                    purchase("pay")
+                else:
+                    purchase("inspect", "inc:milk", "pay")
+                record("module-rating", score=3 if profile == "miss" else 5)
+                record("next")
+                record("survey", nps={"miss": 6, "pass": 9, "retry": 8}[profile])
+        data = storage.report(db, "author")
+        # Only synthetic inputs needed for the public visualisation leave memory.
+        return {key: data[key] for key in ("attempts", "feedbackMetrics")} | {"stores": stores}
 
 
 def build():
     dest = ROOT / "docs"
     dest.mkdir(exist_ok=True)
-    for name in ("app.js", "styles.css", "agentation.js", "navigation.js", "reflection.css",
+    for name in ("app.js", "styles.css", "dashboard.js", "fluid-ui.js", "fluid-ui.css", "fluid-licenses.txt", "agentation.js", "navigation.js", "reflection.css",
                  "reflection.js", "cashier-scene.webp", "admin-scene.webp"):
         shutil.copyfile(ROOT / "static" / name, dest / name)
     shutil.copyfile(ROOT / "pages" / "learner.js", dest / "learner.js")

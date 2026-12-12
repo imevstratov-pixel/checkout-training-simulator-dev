@@ -96,7 +96,7 @@
     } finally { busy = false; }
   }
 
-  function show(next, renderer, request, onError) {
+  function show(next, renderer, request, onError, replaceEntry = false) {
     const old = live;
     live = next;
     draw = renderer;
@@ -110,7 +110,7 @@
       return;
     }
     const moved = !!old && key(old) !== key(live);
-    display(live, false, moved);
+    display(live, false, moved && !replaceEntry);
   }
 
   function button(action, label, title) {
@@ -129,7 +129,7 @@
     nav.setAttribute("aria-label", "Переход между шагами");
     if (cursor === -1) {
       const undo = live.screen === "case" && live.case?.canUndo;
-      nav.append(button(undo ? "undo" : "back", "← Назад",
+      nav.append(button(undo ? "undo" : "back", undo ? "Отменить действие" : "Предыдущий экран",
         undo ? "Отменить последнее действие в этом чеке" : "Посмотреть предыдущий экран"));
       if (undo) nav.append(button("previous", "Предыдущий экран"));
     } else {
@@ -138,8 +138,8 @@
       info.className = "step-navigation-note";
       info.textContent = "Просмотр пройденного шага. Ваш результат сохранён.";
       nav.append(info);
-      if (cursor > 0) nav.append(button("back", "← Назад"));
-      if (cursor < archive.length - 2) nav.append(button("forward", "Вперёд →"));
+      if (cursor > 0) nav.append(button("back", "Предыдущий экран"));
+      if (cursor < archive.length - 2) nav.append(button("forward", "Следующий экран"));
       nav.append(button("resume", "Вернуться к текущему шагу"));
       if (archive[cursor].screen === "welcome") {
         nav.append(button("restart", "Снова выбрать роль"));
@@ -156,7 +156,10 @@
     if (!live) return;
     const target = event.state;
     const samePerson = target?.checkoutParticipant === live.participantCode;
-    if (target?.checkoutScreen === "welcome" || samePerson) {
+    if (target?.checkoutScreen && !samePerson && target.checkoutScreen !== "welcome" &&
+        window.checkoutNavigation.openSharedScreen) {
+      window.checkoutNavigation.openSharedScreen();
+    } else if (target?.checkoutScreen === "welcome" || samePerson) {
       void visitKey(target.checkoutScreen, false).catch(notify);
     } else if (target?.checkoutScreen) current();
   });

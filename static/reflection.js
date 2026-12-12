@@ -97,11 +97,13 @@
 
   function voiceDemo(box, command) {
     function idle(seconds) {
+      const inside = box.contains(document.activeElement);
       box.dataset.voiceSeconds = String(seconds);
       delete box.dataset.voiceStarted;
       box.innerHTML = seconds
         ? '<p>Демозапись · ' + clock(seconds) + '</p><button data-voice="remove" type="button">Удалить демозапись</button>'
         : '<button data-voice="start" type="button">Записать голосом · демо</button><p class="meta">Микрофон выключен. Здесь можно попробовать кнопку и таймер.</p>';
+      if (inside) box.querySelector("button")?.focus({preventScroll:true});
     }
     function elapsed() {
       return Math.max(0, Math.min(60, Math.floor((Date.now() - Number(box.dataset.voiceStarted)) / 1000)));
@@ -112,6 +114,7 @@
       box.dataset.voiceStarted = Date.now();
       box.innerHTML = '<div>Демозапись <output>0:00</output> / 1:00</div><div class="actions">' +
         '<button data-voice="stop" type="button">Остановить</button><button data-voice="cancel" type="button">Отменить запись</button></div>';
+      box.querySelector("[data-voice=stop]").focus({preventScroll:true});
       const start = box.dataset.voiceStarted;
       const timer = setInterval(() => {
         if (!box.isConnected || box.dataset.voiceStarted !== start) return clearInterval(timer);
@@ -164,6 +167,7 @@
       }
       void guarded(async () => {
         render(await request('survey', {text, nps:nps === null ? null : Number(nps), voiceSeconds, revision:getState().revision}));
+        document.querySelector('[data-go=reset]')?.focus();
       });
     }, true);
   }

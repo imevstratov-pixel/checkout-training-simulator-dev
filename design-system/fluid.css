@@ -1,0 +1,250 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@custom-variant dark (&:is(.dark *));
+@source "./";
+
+@theme inline {
+    --color-hover: var(--hover);
+    --color-active: var(--active);
+    --color-selected: var(--selected);
+    --color-destructive-light: var(--destructive-light);
+    --text-display: var(--fs-display);
+    --text-display--line-height: var(--lh-display);
+    --text-title: var(--fs-title);
+    --text-title--line-height: var(--lh-title);
+    --text-subtitle: var(--fs-subtitle);
+    --text-subtitle--line-height: var(--lh-subtitle);
+    --text-body: var(--fs-body);
+    --text-body--line-height: var(--lh-body);
+    --text-caption: var(--fs-caption);
+    --text-caption--line-height: var(--lh-caption);
+    --text-micro: var(--fs-micro);
+    --text-micro--line-height: var(--lh-micro);
+    --lh-micro-compact: var(--lh-micro-compact);
+    --fs-micro-compact: var(--fs-micro-compact);
+    --lh-micro: var(--lh-micro);
+    --fs-micro: var(--fs-micro);
+    --lh-caption-compact: var(--lh-caption-compact);
+    --fs-caption-compact: var(--fs-caption-compact);
+    --lh-caption: var(--lh-caption);
+    --fs-caption: var(--fs-caption);
+    --lh-body-compact: var(--lh-body-compact);
+    --fs-body-compact: var(--fs-body-compact);
+    --lh-body: var(--lh-body);
+    --fs-body: var(--fs-body);
+    --lh-subtitle-compact: var(--lh-subtitle-compact);
+    --fs-subtitle-compact: var(--fs-subtitle-compact);
+    --lh-subtitle: var(--lh-subtitle);
+    --fs-subtitle: var(--fs-subtitle);
+    --lh-title-compact: var(--lh-title-compact);
+    --fs-title-compact: var(--fs-title-compact);
+    --lh-title: var(--lh-title);
+    --fs-title: var(--fs-title);
+    --lh-display-compact: var(--lh-display-compact);
+    --fs-display-compact: var(--fs-display-compact);
+    --lh-display: var(--lh-display);
+    --fs-display: var(--fs-display);
+    --z-tooltip: var(--z-tooltip);
+    --z-popover: var(--z-popover);
+    --z-modal: var(--z-modal);
+    --z-overlay: var(--z-overlay);
+    --z-sticky: var(--z-sticky);
+    --color-tint-hover: var(--tint-hover);
+    --color-tint: var(--tint);
+    --focus-ring: var(--focus-ring);
+    --color-fluid-accent: var(--fluid-accent);
+    --overlay: var(--overlay);
+  @keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+        }
+    }
+  @keyframes spinner-breathe {
+  0%, 100% {
+    stroke-dasharray: 0.01 49.99;
+    stroke-dashoffset: -25;
+        }
+  50% {
+    stroke-dasharray: 26 24;
+    stroke-dashoffset: -12;
+        }
+    }
+}
+
+:root {
+    --hover: rgb(0 0 0 / 0.04);
+    --active: rgb(0 0 0 / 0.07);
+    --selected: #D4D4D4;
+    --destructive-light: #FEF2F2;
+    --overlay: 0 0 0;
+    --fluid-accent: #6B97FF;
+    --focus-ring: var(--fluid-accent);
+    --tint: rgb(0 0 0 / 0.08);
+    --tint-hover: rgb(0 0 0 / 0.065);
+    --z-sticky: 30;
+    --z-overlay: 40;
+    --z-modal: 50;
+    --z-popover: 60;
+    --z-tooltip: 70;
+    --fs-display: 28px;
+    --lh-display: 34px;
+    --fs-display-compact: 24px;
+    --lh-display-compact: 30px;
+    --fs-title: 16px;
+    --lh-title: 22px;
+    --fs-title-compact: 15px;
+    --lh-title-compact: 20px;
+    --fs-subtitle: 14px;
+    --lh-subtitle: 20px;
+    --fs-subtitle-compact: 13px;
+    --lh-subtitle-compact: 18px;
+    --fs-body: 13px;
+    --lh-body: 20px;
+    --fs-body-compact: 12px;
+    --lh-body-compact: 18px;
+    --fs-caption: 12px;
+    --lh-caption: 16px;
+    --fs-caption-compact: 11px;
+    --lh-caption-compact: 14px;
+    --fs-micro: 11px;
+    --lh-micro: 14px;
+    --fs-micro-compact: 10px;
+    --lh-micro-compact: 12px;
+}
+
+.dark {
+    --hover: rgb(255 255 255 / 0.06);
+    --active: rgb(255 255 255 / 0.1);
+    --selected: #525252;
+    --destructive-light: #450A0A;
+    --overlay: 255 255 255;
+    --tint: rgb(255 255 255 / 0.25);
+    --tint-hover: rgb(255 255 255 / 0.2);
+}
+
+@layer base {
+  ::selection {
+    background-color: color-mix(in oklab, var(--fluid-accent, #6B97FF) 25%, transparent);
+    }
+  .dark ::selection {
+    background-color: color-mix(in oklab, var(--fluid-accent, #6B97FF) 40%, transparent);
+    }
+  :focus-visible {
+    outline: 1px solid var(--focus-ring, #6B97FF);
+    outline-offset: 2px;
+    border-radius: var(--shape-input-radius, 8px);
+    }
+  a:focus-visible {
+    border-radius: 2px;
+    }
+}
+  html.transitioning *, html.transitioning *::before, html.transitioning *::after {
+    transition: border-radius 180ms ease-in-out, background-color 180ms ease-in-out, color 180ms ease-in-out, border-color 180ms ease-in-out, fill 180ms ease-in-out, stroke 180ms ease-in-out !important;
+}
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+}
+
+/* Retain the simulator's theme and native form geometry in both entry points. */
+.checkout-button-host { display: contents }
+button[data-fluid-control="button"], .checkout-fluid-tabs {
+  --foreground: var(--fluid-label, var(--ink, #192c2a));
+  --background: var(--fluid-surface, var(--paper, #fffefa));
+  --muted-foreground: var(--fluid-muted, var(--muted, #52645f));
+  --focus-ring: var(--fluid-focus, var(--green, #245c4b));
+  --tint: var(--fluid-tint, var(--soft, #ecf0e9));
+  --tint-hover: color-mix(in srgb, var(--tint) 92%, var(--foreground));
+  --active: color-mix(in srgb, var(--green, #245c4b) 16%, var(--background));
+  --hover: color-mix(in srgb, var(--green, #245c4b) 8%, transparent);
+}
+/* Keep the cashier card and POS keys on the simulator's LCD palette. */
+:where([data-terminal], .role-cashier) {
+  --fluid-label: var(--ink, #192824);
+  --fluid-surface: var(--terminal, #263733);
+  --fluid-tint: #eff1e9;
+  --fluid-focus: var(--lcd, #dcebba);
+  --fluid-primary-fill: var(--lcd, #dcebba);
+  --fluid-primary-label: #203024;
+}
+:is([data-terminal], .role-cashier) button[data-fluid-control="button"][data-fluid-button] {
+  background: transparent;
+}
+button[data-fluid-control="button"] {
+  height: auto;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  border: 0;
+  border-radius: 9px;
+  padding: .68rem 1rem;
+  color: var(--foreground);
+  background: transparent;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.3;
+}
+button[data-fluid-control="button"][data-fluid-button="primary"] {
+  --foreground: var(--fluid-primary-fill, var(--green, #245c4b));
+  color: var(--fluid-primary-label, var(--background));
+}
+button[data-fluid-control="button"]:is(:hover, :active) {
+  background: transparent;
+}
+/* The decorative layers should resolve to the named control during review. */
+button[data-fluid-control="button"] > span, .checkout-fluid-tabs button[role="tab"] > span {
+  pointer-events: none;
+}
+button[data-fluid-control="button"]:focus-visible,
+.checkout-fluid-tabs button[role="tab"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.checkout-tab-host { min-width: 0; width: fit-content; max-width: 100% }
+.checkout-fluid-tabs {
+  margin: 0;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  border-radius: 12px;
+  background: var(--soft, #ecf0e9);
+}
+.checkout-fluid-tabs button[role="tab"] {
+  min-height: 44px;
+  height: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  padding: .65rem .82rem;
+  line-height: 1.25;
+  text-align: center;
+}
+.checkout-fluid-tabs button[role="tab"] > span {
+  white-space: normal;
+  font-size: .94rem;
+  line-height: inherit;
+}
+.checkout-fluid-tabs button[aria-selected="true"] { font-weight: 650 }
+[data-fluid-tabs] > [role="tabpanel"][hidden] { display: none }
+@media (prefers-reduced-motion: reduce) {
+  [data-fluid-control="button"], [data-fluid-control="button"] *, .checkout-fluid-tabs * {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+  .checkout-fluid-tabs > .absolute { display: none }
+  .checkout-fluid-tabs button[aria-selected="true"] { background: var(--active) }
+}

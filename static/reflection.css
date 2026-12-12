@@ -1,7 +1,7 @@
 .learn-recall, .module-feedback, .course-feedback, .feedback-report { display:grid; gap:10px; min-width:0 }
 .recall-rule summary { min-height:44px; cursor:pointer; padding-block:10px; font-weight:650 }
-.module-scale button[aria-pressed=true], .rating-option input:checked + span { background:#272727; color:white; border-color:#272727 }
-.recall-explanation { padding-left:10px; border-left:2px solid #878787 }
+.module-scale button[aria-pressed=true], .rating-option input:checked + span { background:var(--green); color:white; border-color:var(--green) }
+.recall-explanation { padding:12px; background:var(--soft); border-radius:8px }
 .module-feedback { gap:6px }
 .module-scale, .course-scale { display:grid; gap:5px }
 .module-scale { grid-template-columns:repeat(5,minmax(0,1fr)); max-width:370px }

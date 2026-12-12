@@ -1,11 +1,15 @@
 # Учебная касса
 
-Мобильные интерактивные вайрфреймы для кассиров и администраторов. В каждой роли есть тренировка, два контрольных случая, разбор решений, повторные попытки и опрос.
+Адаптивный тренажёр для кассиров и администраторов. В каждой роли есть тренировка, два контрольных случая, разбор решений, повторные попытки и опрос.
 
 - [Пройти тренажёр](https://imevstratov-pixel.github.io/checkout-training-simulator-dev/)
 - [Открыть режим замечаний](https://imevstratov-pixel.github.io/checkout-training-simulator-dev/?review=1)
 - [Посмотреть пример отчёта](https://imevstratov-pixel.github.io/checkout-training-simulator-dev/?review=1&example=report)
 - [Замечания к прототипу](https://github.com/imevstratov-pixel/checkout-training-simulator-dev/issues)
+
+## Дашборд
+
+Ссылка «Дашборд · демо» в шапке и в итогах открывает вымышленные результаты 15 кассиров трёх магазинов. Администратор видит результаты своего магазина и разбивку по покупкам. Директор видит сводку филиала, сравнение магазинов, NPS и CSI.
 
 ## Как оставить замечание
 
@@ -38,6 +42,7 @@ python3 -B server.py --port 8765
 ```sh
 npm ci
 npm run build:agentation
+npm run build:ui
 python3 -B scripts/build_pages.py
 ```
 

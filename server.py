@@ -107,7 +107,10 @@ class Handler(BaseHTTPRequestHandler):
         if route in ("/", "/staff"):
             self.serve_asset("index.html")
             return
-        assets = {"app.js", "styles.css", "agentation.js", "navigation.js", "reflection.css", "reflection.js",
+        if route == "/example-report.json":
+            self.send(200, (ROOT / "docs" / "example-report.json").read_bytes(), "application/json; charset=utf-8")
+            return
+        assets = {"dashboard.js", "fluid-ui.js", "fluid-ui.css", "fluid-licenses.txt", "app.js", "styles.css", "agentation.js", "navigation.js", "reflection.css", "reflection.js",
                   "cashier-scene.webp", "admin-scene.webp"}
         if route.removeprefix("/") in assets or route.removeprefix("/static/") in assets:
             self.serve_asset(route.rsplit("/", 1)[1])

@@ -83,6 +83,28 @@ async function check(browser, url) {
     await heading("Разбор покупки");
     assert.equal((await remote()).revision,committed.revision);
     assert.equal((await remote()).case.outcome.success,true);
+    // Pasting another shared fragment into the same tab must update the visible case.
+    const source = new URL(page.url());
+    const changeFragment = async (hash, title) => {
+      source.hash = hash;
+      await page.goto(source.href);
+      await heading(title);
+      assert.equal(new URL(page.url()).hash, hash);
+    };
+    await changeFragment('#cashier/0/case','Покупатель спешит');
+    await action('inspect');
+    await changeFragment('#admin/1/case','Проверка суммы');
+    await page.goBack();
+    await heading('Покупатель спешит');
+    assert.equal(new URL(page.url()).hash,'#cashier/0/case');
+    await page.goForward();
+    await heading('Проверка суммы');
+    assert.equal(new URL(page.url()).hash,'#admin/1/case');
+    await action('bag');
+    assert.equal((await remote()).case.evidence[0].label,'В пакете');
+    await changeFragment('#completed','Обучение закончено');
+    await changeFragment('#welcome','Выберите роль');
+    assert.ok(await page.locator('[data-role=cashier]').isVisible());
   }
   assert.deepEqual(errors,[]);
   await desktop.close();
