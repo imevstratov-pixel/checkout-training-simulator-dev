@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+*.py[cod]
+.DS_Store
+*.sqlite*
+*.db
+access.txt
+.env
+.env.*
+test-results/

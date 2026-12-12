@@ -1,0 +1,14 @@
+{
+  "name": "checkout-training-simulator-dev",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:agentation": "node scripts/build-agentation.mjs"
+  },
+  "devDependencies": {
+    "agentation": "3.1.2",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

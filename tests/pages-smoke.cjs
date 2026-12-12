@@ -1,0 +1,143 @@
+// Run against a staging or published Pages URL with Playwright's Chromium.
+// Example: node tests/pages-smoke.cjs https://user.github.io/project/
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+if (!process.argv[2]) throw Error('Pass the GitHub Pages or local static preview URL.');
+const base = new URL(process.argv[2]);
+if (!base.pathname.endsWith('/')) base.pathname += '/';
+
+const errors = [];
+const unexpectedRequests = [];
+
+async function openPage(browser, mobile = false, review = false) {
+  const profile = mobile
+    ? {viewport: {width: 360, height: 780}, isMobile: true, hasTouch: true}
+    : {viewport: {width: 1440, height: 900}, permissions: ['clipboard-read', 'clipboard-write']};
+  const context = await browser.newContext(profile);
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (['http:', 'https:'].includes(url.protocol) &&
+        (request.method() !== 'GET' || url.origin !== base.origin)) {
+      unexpectedRequests.push([request.method(), url.origin, url.pathname]);
+    }
+  });
+  const url = new URL(base);
+  if (review) url.searchParams.set("review", "1");
+  const result = await page.goto(url.href);
+  assert.ok(result && result.ok(), 'Could not load preview: ' + result?.status());
+  await page.getByRole('heading', {name:'Выберите роль'}).waitFor();
+  await checkWidth(page);
+  return page;
+}
+
+async function checkWidth(page) {
+  const {content, viewport} = await page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    viewport: document.documentElement.clientWidth
+  }));
+  assert.ok(content <= viewport + 1, 'Viewport ' + viewport + ', content ' + content);
+}
+
+async function actions(page, ids) {
+  for (const id of ids) {
+    await page.locator('[data-action="' + id + '"]').click();
+    await checkWidth(page);
+  }
+}
+function next(page) { return page.locator('[data-go="next"]').click(); }
+function heading(page, text) { return page.getByRole('heading', {name: text, exact: true}).waitFor(); }
+
+async function cashier(browser) {
+  const page = await openPage(browser, true);
+  await page.locator('[data-role=cashier]').click();
+  await actions(page, ['hint', 'inspect', 'row:rice', 'minus', 'pay']);
+  await heading(page, 'Покупка оплачена верно');
+  await next(page);
+  await heading(page, 'Покупка с кофе');
+  assert.equal(await page.locator('[data-action=hint]').count(), 0);
+  await actions(page, ['pay']);
+  await heading(page, 'Покупатель переплатил');
+  await page.getByText(/Переплата — 340 ₽/).waitFor();
+  await page.locator('[data-go=retry]').click();
+  await actions(page, ['ask', 'escalate', 'row:coffee', 'minus', 'pay']);
+  await page.reload();
+  await heading(page, 'Покупка оплачена верно');
+  assert.match(await page.locator('.total').innerText(), /394\s*₽/);
+  await next(page);
+  await actions(page, ['inspect', 'row:milk', 'plus', 'pay']);
+  await heading(page, 'Покупка оплачена верно');
+  assert.match(await page.locator('.total').innerText(), /180\s*₽/);
+  await next(page);
+  await heading(page, 'Итог прохождения');
+  const summary = page.locator('.summary-list li');
+  assert.match(await summary.first().innerText(), /Первая попытка — ошибка.*Попыток: 2.*Последняя — зачёт/s);
+  assert.match(await summary.last().innerText(), /Первая попытка — зачёт/);
+  await page.locator('textarea[name=text]').fill('Проверка публикации: количество товара.');
+  await page.locator('[data-go=survey]').click();
+  await page.getByText('Ответ сохранён.', {exact: true}).waitFor();
+  await page.reload();
+  await page.getByText('Ответ сохранён.', {exact: true}).waitFor();
+  await page.locator('[data-go=reset]').click();
+  await heading(page, 'Выберите роль');
+  await page.context().close();
+  console.log('PASS mobile 360×780 — 3 cashier cases, overpayment, repeat, reload, survey, start over.');
+}
+
+async function administrator(browser) {
+  const page = await openPage(browser);
+  await page.locator('[data-role=admin]').click();
+  for (const [product, procedure] of [['tea','refund'], ['juice','refund'], ['soap','hand']]) {
+    await actions(page, ['bag', 'counter', 'row:' + product, 'qty:1', 'procedure:' + procedure]);
+    if (product === 'juice') await page.reload();
+    await actions(page, ['say:' + procedure]);
+    await heading(page, 'Обращение решено');
+    await next(page);
+  }
+  await heading(page, 'Оба кейса сданы с первой попытки');
+  await page.context().close();
+  console.log('PASS desktop 1440×900 — 3 administrator cases, reload, refund and delivery, first-attempt summary.');
+}
+
+async function agentation(browser) {
+  const page = await openPage(browser, false, true);
+  await page.getByRole('button', {name: 'Start feedback mode', exact: true}).click();
+  await page.getByRole('heading', {name: 'Выберите роль'}).click();
+  const field = page.locator('[data-annotation-popup] textarea');
+  const note = 'QA Agentation — проверить заголовок выбора роли.';
+  await field.fill(note);
+  await field.press('Enter');
+  await page.getByRole('button', {name: 'Copy feedback', exact: true}).click();
+  await page.waitForFunction(expected => navigator.clipboard.readText().then(text => text.includes(expected)), note);
+  const feedback = await page.evaluate(() => navigator.clipboard.readText());
+  if (base.pathname !== '/') assert.ok(feedback.includes(base.pathname.replace(/\/$/, '')), 'No page path in clipboard.');
+  await page.context().close();
+  console.log('PASS Agentation — annotated the role heading and verified the exact comment in the desktop clipboard.');
+}
+
+async function protectedResources(browser) {
+  const page = await openPage(browser);
+  for (const route of ['report','api/report']) {
+    const response = await page.request.get(new URL(route, base).href);
+    assert.ok([403, 404].includes(response.status()), 'Unexpected report status for ' + route + ': ' + response.status());
+  }
+  await page.context().close();
+  console.log('PASS public preview — report and API unavailable to anonymous visitors.');
+}
+
+async function main() {
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM_EXECUTABLE || undefined});
+  try {
+    await cashier(browser);
+    await administrator(browser);
+    await agentation(browser);
+    await protectedResources(browser);
+    assert.deepEqual(errors, [], 'Browser emitted JS errors.');
+    assert.deepEqual(unexpectedRequests, [], 'Unexpected cross-origin request or data submission.');
+  } finally { await browser.close(); }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });
