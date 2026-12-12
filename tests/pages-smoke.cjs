@@ -102,20 +102,69 @@ async function administrator(browser) {
   console.log('PASS desktop 1440×900 — 3 administrator cases, reload, refund and delivery, first-attempt summary.');
 }
 
+const issueEndpoint = 'https://github.com/imevstratov-pixel/checkout-training-simulator-dev/issues/new';
+const published = 'https://imevstratov-pixel.github.io/checkout-training-simulator-dev/';
+
+async function verifyDraft(browser, page, note, hash, pageTitle) {
+  const dialog = page.getByRole('dialog', {name:'Замечание в GitHub'});
+  await dialog.waitFor();
+  const link = dialog.getByRole('link', {name:'Открыть черновик в GitHub'});
+  const expected = new URL(await link.getAttribute('href'));
+  assert.equal(expected.origin + expected.pathname, issueEndpoint);
+  assert.match(expected.searchParams.get('title'), /Прототип/);
+  const body = expected.searchParams.get('body');
+  assert.ok(body.includes(note), 'Exact comment missing from issue description.');
+  const screenUrl = new URL('?review=1' + hash, published);
+  assert.ok(body.includes(screenUrl.href), 'Exact screen link missing from issue.');
+  // Intercept only the final external form navigation. Never sign in or publish a test issue.
+  const context = page.context();
+  await context.route(issueEndpoint + '*', route => route.fulfill({contentType:'text/html', body:'<title>New issue form</title>'}));
+  const opened = context.waitForEvent('page');
+  await link.click();
+  const form = await opened;
+  await form.waitForURL(expected.href);
+  await form.close();
+  const reviewer = await browser.newContext();
+  try {
+    const clean = await reviewer.newPage();
+    const target = new URL('?' + screenUrl.searchParams + hash, base);
+    await clean.goto(target.href);
+    await heading(clean, pageTitle);
+    assert.equal(new URL(clean.url()).hash, hash);
+  } finally { await reviewer.close(); }
+}
+
 async function agentation(browser) {
   const page = await openPage(browser, false, true);
+  await page.locator('[data-role=cashier]').click();
+  await heading(page, 'Покупатель спешит');
   await page.getByRole('button', {name: 'Start feedback mode', exact: true}).click();
-  await page.getByRole('heading', {name: 'Выберите роль'}).click();
+  await page.getByRole('heading', {name: 'Покупатель спешит'}).click();
   const field = page.locator('[data-annotation-popup] textarea');
-  const note = 'QA Agentation — проверить заголовок выбора роли.';
+  const note = 'QA Agentation — проверить заголовок учебной покупки.';
   await field.fill(note);
   await field.press('Enter');
   await page.getByRole('button', {name: 'Copy feedback', exact: true}).click();
   await page.waitForFunction(expected => navigator.clipboard.readText().then(text => text.includes(expected)), note);
   const feedback = await page.evaluate(() => navigator.clipboard.readText());
-  if (base.pathname !== '/') assert.ok(feedback.includes(base.pathname.replace(/\/$/, '')), 'No page path in clipboard.');
+  assert.ok(feedback.includes('#cashier/0/case'), 'No learner screen in clipboard.');
+  await page.getByRole('button', {name:'Send Annotations',exact:true}).click();
+  await verifyDraft(browser,page,note,'#cashier/0/case','Покупатель спешит');
   await page.context().close();
-  console.log('PASS Agentation — annotated the role heading and verified the exact comment in the desktop clipboard.');
+  console.log('PASS Agentation desktop — exact annotation in clipboard, correct GitHub draft, fresh browser opens the referenced screen.');
+}
+
+async function mobileFeedback(browser) {
+  const page = await openPage(browser, true, true);
+  await page.locator('[data-role=admin]').click();
+  await heading(page, 'Обращение у кассы');
+  await page.getByRole('button', {name:'Замечание к экрану'}).click();
+  const note = 'QA мобильного экрана — проверить реплику покупателя.';
+  await page.locator('#checkout-feedback-text').fill(note);
+  await checkWidth(page);
+  await verifyDraft(browser,page,note,'#admin/0/case','Обращение у кассы');
+  await page.context().close();
+  console.log('PASS mobile feedback — opens a prefilled issue draft with the exact comment and a working deep link.');
 }
 
 async function protectedResources(browser) {
@@ -134,6 +183,7 @@ async function main() {
     await cashier(browser);
     await administrator(browser);
     await agentation(browser);
+    await mobileFeedback(browser);
     await protectedResources(browser);
     assert.deepEqual(errors, [], 'Browser emitted JS errors.');
     assert.deepEqual(unexpectedRequests, [], 'Unexpected cross-origin request or data submission.');
