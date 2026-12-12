@@ -54,8 +54,15 @@ function heading(page, text) { return page.getByRole('heading', {name: text, exa
 async function cashier(browser) {
   const page = await openPage(browser, true);
   await page.locator('[data-role=cashier]').click();
-  await actions(page, ['hint', 'inspect', 'row:rice', 'minus', 'pay']);
+  await actions(page, ['hint','inspect','dec:rice']);
+  await page.locator('[data-nav=undo]').click();
+  assert.match(await page.locator('.total').innerText(), /180\s*₽/);
+  await actions(page,['dec:rice','pay']);
   await heading(page, 'Покупка оплачена верно');
+  await page.locator('.recall-rule summary').click();
+  await page.locator('.recall-explanation').waitFor();
+  await page.locator('[data-module-score="4"]').click();
+  await page.locator('[data-module-score="4"][aria-pressed=true]').waitFor();
   await next(page);
   await heading(page, 'Покупка с кофе');
   assert.equal(await page.locator('[data-action=hint]').count(), 0);
@@ -63,25 +70,36 @@ async function cashier(browser) {
   await heading(page, 'Покупатель переплатил');
   await page.getByText(/Переплата — 340 ₽/).waitFor();
   await page.locator('[data-go=retry]').click();
-  await actions(page, ['ask', 'escalate', 'row:coffee', 'minus', 'pay']);
+  await actions(page, ['ask', 'escalate', 'dec:coffee', 'pay']);
   await page.reload();
   await heading(page, 'Покупка оплачена верно');
+  await page.locator('.paid-details summary').click();
   assert.match(await page.locator('.total').innerText(), /394\s*₽/);
   await next(page);
-  await actions(page, ['inspect', 'row:milk', 'plus', 'pay']);
+  await actions(page, ['inspect', 'inc:milk', 'pay']);
   await heading(page, 'Покупка оплачена верно');
+  await page.locator('.paid-details summary').click();
   assert.match(await page.locator('.total').innerText(), /180\s*₽/);
   await next(page);
   await heading(page, 'Итог прохождения');
   const summary = page.locator('.summary-list li');
   assert.match(await summary.first().innerText(), /Первая попытка — ошибка.*Попыток: 2.*Последняя — зачёт/s);
   assert.match(await summary.last().innerText(), /Первая попытка — зачёт/);
+  await page.locator('.rating-option').filter({has:page.locator('input[value="10"]')}).click();
+  await page.locator('[data-voice=start]').click();
+  await page.locator('[data-voice=cancel]').click();
+  await page.locator('[data-voice=start]').click();
+  await page.waitForFunction(() => Number(document.querySelector('.voice-demo output')?.value?.split(':')[1]) >= 1);
+  await page.locator('[data-voice=stop]').click();
+  assert.ok(Number(await page.locator('.voice-demo').getAttribute('data-voice-seconds')) >= 1);
   await page.locator('textarea[name=text]').fill('Проверка публикации: количество товара.');
   await page.locator('[data-go=survey]').click();
   await page.getByText('Ответ сохранён.', {exact: true}).waitFor();
   await page.reload();
   await page.getByText('Ответ сохранён.', {exact: true}).waitFor();
   await page.locator('[data-go=reset]').click();
+  await heading(page, 'Обучение закончено');
+  await page.getByRole('button',{name:'Выбрать роль для нового прохождения'}).click();
   await heading(page, 'Выберите роль');
   await page.context().close();
   console.log('PASS mobile 360×780 — 3 cashier cases, overpayment, repeat, reload, survey, start over.');
@@ -106,7 +124,7 @@ const issueEndpoint = 'https://github.com/imevstratov-pixel/checkout-training-si
 const published = 'https://imevstratov-pixel.github.io/checkout-training-simulator-dev/';
 
 async function verifyDraft(browser, page, note, hash, pageTitle) {
-  const dialog = page.getByRole('dialog', {name:'Замечание в GitHub'});
+  const dialog = page.getByRole('dialog', {name:'Все правки к прототипу'});
   await dialog.waitFor();
   const link = dialog.getByRole('link', {name:'Открыть черновик в GitHub'});
   const expected = new URL(await link.getAttribute('href'));
@@ -148,7 +166,7 @@ async function agentation(browser) {
   await page.waitForFunction(expected => navigator.clipboard.readText().then(text => text.includes(expected)), note);
   const feedback = await page.evaluate(() => navigator.clipboard.readText());
   assert.ok(feedback.includes('#cashier/0/case'), 'No learner screen in clipboard.');
-  await page.getByRole('button', {name:'Send Annotations',exact:true}).click();
+  await page.locator('[data-review-send]').click();
   await verifyDraft(browser,page,note,'#cashier/0/case','Покупатель спешит');
   await page.context().close();
   console.log('PASS Agentation desktop — exact annotation in clipboard, correct GitHub draft, fresh browser opens the referenced screen.');
@@ -158,9 +176,11 @@ async function mobileFeedback(browser) {
   const page = await openPage(browser, true, true);
   await page.locator('[data-role=admin]').click();
   await heading(page, 'Обращение у кассы');
-  await page.getByRole('button', {name:'Замечание к экрану'}).click();
+  await page.getByRole('button', {name:'Добавить замечание'}).click();
   const note = 'QA мобильного экрана — проверить реплику покупателя.';
   await page.locator('#checkout-feedback-text').fill(note);
+  await page.getByRole('button', {name:'Сохранить замечание'}).click();
+  await page.locator('[data-review-send]').click();
   await checkWidth(page);
   await verifyDraft(browser,page,note,'#admin/0/case','Обращение у кассы');
   await page.context().close();

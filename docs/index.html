@@ -7,12 +7,15 @@
   <title>Учебная касса</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./reflection.css">
+  <script defer src="./reflection.js"></script>
+  <script defer src="./navigation.js"></script>
   <script defer src="./cases-data.js"></script>
   <script defer src="./learner.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
-  <header class="mast"><div class="wrap mast-in"><a href="./" class="brand">Учебная касса</a><span id="context"></span></div></header>
+  <header class="mast"><div class="wrap mast-in"><a href="./" class="brand">Учебная касса</a><div class="mast-tools"><span id="context"></span><a id="review-entry" hidden>Режим правок</a></div></div></header>
   <main class="wrap" id="app" aria-busy="true"><p>Загружаем тренажёр…</p></main>
   <aside class="notice" id="error" role="alert" hidden></aside>
   <div id="announce" class="sr" role="status" aria-live="polite"></div>

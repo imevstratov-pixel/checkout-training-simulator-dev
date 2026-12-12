@@ -13,6 +13,10 @@ export function screenContext(location) {
     page.searchParams.set("example", "report");
     return { label: "Пример отчёта", url: page.href };
   }
+  if (location.hash === "#completed") {
+    page.hash = "#completed";
+    return { label: "Обучение закончено", url: page.href };
+  }
   const route = /^#(cashier|admin)\/([012])\/(case|review|finish)$/.exec(location.hash);
   if (!route) {
     page.hash = "#welcome";
@@ -24,26 +28,31 @@ export function screenContext(location) {
   return { label: label.join(" · "), url: page.href };
 }
 
-export function annotationText(notes) {
-  return notes.map((note, i) => {
-    const attributes = note.attributes || {};
-    const control = ["data-action", "data-role", "data-go"].find(key => /^[a-z0-9:_-]{1,60}$/i.test(attributes[key] || ""));
-    // The element path identifies a control without copying surrounding learner text.
-    const element = control ? control + "=" + attributes[control] : String(note.elementPath || "").slice(0, 130);
-    const header = "Замечание " + (i + 1) + (element ? " (" + element + ")" : "");
-    return header + "\n" + (note.comment || "");
-  }).join("\n\n");
+
+export function annotationElement(note) {
+  const values = note.attributes || {};
+  const key = ["data-action", "data-role", "data-go"].find(key => /^[a-z0-9:_-]{1,60}$/i.test(values[key] || ""));
+  return key ? key + "=" + values[key] : String(note.elementPath || "").slice(0, 130);
 }
 
-export function issueDetails(screen, text) {
-  const title = "[Прототип] " + screen.label;
-  const header = "Экран: " + screen.label + "\n" + screen.url;
-  const body = header + "\n\n" + text.trim();
+export function issueDetails(notes) {
+  const byScreen = new Map();
+  for (const note of notes) {
+    if (!byScreen.has(note.screen.url)) byScreen.set(note.screen.url, []);
+    byScreen.get(note.screen.url).push(note);
+  }
+  const blocks = [];
+  for (const group of byScreen.values()) {
+    const {label, url} = group[0].screen;
+    const items = group.map((note, i) => (i + 1) + ". " + (note.element ? "[" + note.element + "] " : "") + note.text);
+    blocks.push("Экран: " + label + "\n" + url + "\n\n" + items.join("\n\n"));
+  }
+  const body = blocks.join("\n\n---\n\n");
   const url = new URL(issueForm);
-  url.searchParams.set("title", title);
+  const title = byScreen.size === 1 ? notes[0].screen.label : "Правки по тренажёру";
+  url.searchParams.set("title", "[Прототип] " + title);
   url.searchParams.set("body", body);
-  // Long comments are copied whole rather than cut mid-sentence or mid-character.
   const requiresPaste = url.href.length > 3600;
-  if (requiresPaste) url.searchParams.set("body", header + "\n\nВставьте сюда полный текст замечаний из прототипа.");
-  return { url: url.href, body, requiresPaste };
+  if (requiresPaste) url.searchParams.set("body", "Вставьте сюда полный список правок из тренажёра.");
+  return {url: url.href, body, requiresPaste};
 }

@@ -1,91 +1,137 @@
-import React, { useEffect, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { Agentation } from "agentation";
-import { annotationText, issueDetails, screenContext } from "./issue.js";
+import React, {useEffect, useRef, useState} from "react";
+import {createRoot} from "react-dom/client";
+import {Agentation} from "agentation";
+import {issueDetails, screenContext} from "./issue.js";
+import {dropNote, fromElement, isQueueKey, isTemporaryQueue, nativeId, putNote, readNotes} from "./queue.js";
 
-function ReviewTools({ desktop }) {
-  const [draft, setDraft] = useState(null);
-  const [copyStatus, setCopyStatus] = useState("");
+function ReviewTools({desktop}) {
+  const [notes, setNotes] = useState(readNotes);
+  const [panel, setPanel] = useState("");
+  const [text, setText] = useState("");
+  const [screen, setScreen] = useState(null);
+  const [status, setStatus] = useState("");
   const dialog = useRef(null);
-  const fullText = useRef(null);
-  const mobileDrafts = useRef(new Map());
-  const pending = useRef(null);
-  const details = draft && issueDetails(draft.screen, draft.text);
+  const copyField = useRef(null);
+  const drafts = useRef(new Map());
+  const details = issueDetails(notes);
 
-  function openDraft(text, mode) {
-    const screen = screenContext(window.location);
-    setCopyStatus("");
-    setDraft({screen, mode, text: mode === "mobile" ? mobileDrafts.current.get(screen.url) || "" : text});
-  }
-
-  function onAgentationSubmit(_formatted, annotations) {
-    openDraft(annotationText(annotations), "desktop");
-    return new Promise((resolve, reject) => { pending.current = { resolve, reject }; });
-  }
+  function refresh() { setNotes(readNotes()); }
 
   useEffect(() => {
-    if (draft && !dialog.current.open) dialog.current.showModal();
-  }, [draft]);
+    const changed = event => { if (isQueueKey(event.key)) refresh(); };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
 
-  function finishDialog() {
-    if (pending.current) {
-      pending.current.reject(new Error("Черновик закрыт пользователем."));
-      pending.current = null;
-    }
-    setDraft(null);
+  useEffect(() => {
+    if (panel && !dialog.current.open) dialog.current.showModal();
+  }, [panel]);
+
+  function openBatch() {
+    refresh();
+    setStatus("");
+    setPanel("batch");
   }
 
-  function changeText(value) {
-    setDraft({...draft, text: value});
-    if (draft.mode === "mobile") mobileDrafts.current.set(draft.screen.url, value);
+  function openNote() {
+    const here = screenContext(location);
+    setScreen(here);
+    setText(drafts.current.get(here.url) || "");
+    setStatus("");
+    setPanel("write");
+  }
+
+  function addText(event) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    putNote({id:"screen:" + crypto.randomUUID(), time:Date.now(), screen, element:"", text:text.trim()});
+    drafts.current.delete(screen.url);
+    refresh();
+    dialog.current.close();
+    setStatus("Замечание добавлено в общий список.");
+  }
+
+  function addAnnotation(annotation) {
+    putNote(fromElement(annotation));
+    refresh();
+  }
+
+  function updateAnnotation(annotation) {
+    const saved = readNotes().find(note => note.id === nativeId(annotation));
+    if (saved) {
+      putNote({...saved, text:annotation.comment, element:fromElement(annotation).element});
+      refresh();
+    }
+  }
+
+  function remove(id) {
+    dropNote(id);
+    refresh();
   }
 
   async function copyAll() {
     try {
       await navigator.clipboard.writeText(details.body);
-      setCopyStatus("Полный текст скопирован.");
+      setStatus("Весь список скопирован.");
     } catch {
-      fullText.current.focus();
-      fullText.current.select();
-      setCopyStatus("Текст выделен. Выберите «Копировать» в меню браузера.");
+      copyField.current.focus();
+      copyField.current.select();
+      setStatus("Текст выделен. Выберите «Копировать» в меню браузера.");
     }
   }
 
   return <>
-    {desktop ? <>
-      <details className="feedback-help">
-        <summary>Как отправить замечания в GitHub</summary>
-        <p>Откройте Agentation в правом нижнем углу, укажите элемент и добавьте комментарий.
-          Команда <b>Send Annotations</b> подготовит черновик GitHub Issue для этого экрана.</p>
-      </details>
-      <Agentation
-        appName="Учебная касса"
-        useHashLocation
-        onSubmit={onAgentationSubmit}
-        identifyingAttributes={["data-action", "data-role", "data-go", "id", "name"]}
-      />
-    </> :
-      <button type="button" className="feedback-mobile" onClick={() => openDraft("", "mobile")}>Замечание к экрану</button>
-    }
-    <dialog ref={dialog} onClose={finishDialog} className="feedback-dialog" data-feedback-toolbar="" aria-labelledby="feedback-title">
-      {draft && <>
-        <h2 id="feedback-title">Замечание в GitHub</h2>
-        <p>{draft.screen.label}</p>
-        <label htmlFor="checkout-feedback-text">Текст замечания</label>
-        <textarea id="checkout-feedback-text" value={draft.text} onChange={event => changeText(event.target.value)} />
-        <p>Репозиторий публичный. По ссылке текст попадёт в форму GitHub.
-          Проверьте его и нажмите <b>Create</b> для публикации. Понадобится аккаунт GitHub.</p>
-        {details.requiresPaste && <>
-          <p>Текст слишком длинный для ссылки. Скопируйте его целиком и вставьте в описание на GitHub.</p>
-          <textarea aria-label="Полный текст для копирования" readOnly ref={fullText} value={details.body} />
-          <button type="button" onClick={copyAll}>Скопировать полный текст</button>
-          <p role="status">{copyStatus}</p>
-        </>}
+    <div className="feedback-bar">
+      <button type="button" onClick={openNote}>Добавить замечание</button>
+      <button type="button" className="feedback-send" onClick={openBatch}
+        data-review-send="">Отправить все правки ({notes.length})</button>
+    </div>
+    <div className="sr" role="status">{status}</div>
+    {desktop && <Agentation appName="Учебная касса" useHashLocation
+      identifyingAttributes={["data-action","data-role","data-go","id","name"]}
+      onAnnotationAdd={addAnnotation} onAnnotationUpdate={updateAnnotation}
+      onAnnotationDelete={annotation => remove(nativeId(annotation))}
+      onAnnotationsClear={annotations => {
+        for (const note of annotations) dropNote(nativeId(note));
+        refresh();
+      }}
+    />}
+    <dialog ref={dialog} onClose={() => setPanel("")} className="feedback-dialog"
+      data-feedback-toolbar="" aria-labelledby="feedback-title">
+      {panel === "write" && <form onSubmit={addText}>
+        <h2 id="feedback-title">Замечание к экрану</h2>
+        <p>{screen.label}</p>
+        <label htmlFor="checkout-feedback-text">Что изменить?</label>
+        <textarea id="checkout-feedback-text" value={text} autoFocus onChange={event => {
+          drafts.current.set(screen.url, event.target.value);
+          setText(event.target.value);
+        }} />
         <div className="feedback-actions">
-          {draft.text.trim() && <a className="button strong" href={details.url} target="_blank" rel="noopener noreferrer"
-            onClick={() => { pending.current?.resolve(); pending.current = null; }}>
-            Открыть черновик в GitHub
-          </a>}
+          <button type="submit" className="strong" disabled={!text.trim()}>Сохранить замечание</button>
+          <button type="button" onClick={() => dialog.current.close()}>Закрыть</button>
+        </div>
+      </form>}
+      {panel === "batch" && <>
+        <h2 id="feedback-title">Все правки к прототипу</h2>
+        {isTemporaryQueue() && <p>Хранилище браузера недоступно. Перед закрытием страницы перенесите замечания в GitHub.</p>}
+        {notes.length ? <>
+          <ul className="feedback-list">{notes.map(note =>
+            <li key={note.id}>
+              <div><strong>{note.screen.label}</strong>{note.element && <span className="meta"> · {note.element}</span>}</div>
+              <p>{note.text}</p>
+              <button type="button" onClick={() => remove(note.id)}>Исключить из отправки</button>
+            </li>
+          )}</ul>
+          <p>В GitHub откроется одна публичная задача со всеми выбранными правками и ссылками на экраны. Проверьте текст и нажмите Create issue.</p>
+          {details.requiresPaste && <>
+            <p>Этот список длиннее ссылки GitHub. Скопируйте его целиком и вставьте в описание задачи.</p>
+            <textarea aria-label="Полный список правок" readOnly ref={copyField} value={details.body} />
+            <button type="button" onClick={copyAll}>Скопировать все правки</button>
+            <p role="status">{status}</p>
+          </>}
+        </> : <p>Пока пусто. Нажмите «Добавить замечание» на нужном экране{desktop ? " или отметьте элемент через Agentation в правом нижнем углу" : ""}.</p>}
+        <div className="feedback-actions">
+          {notes.length > 0 && <a className="button strong" href={details.url} target="_blank" rel="noopener noreferrer">Открыть черновик в GitHub</a>}
           <button type="button" onClick={() => dialog.current.close()}>Закрыть</button>
         </div>
       </>}
@@ -104,14 +150,20 @@ if (new URLSearchParams(location.search).get("review") === "1" &&
   else document.body.prepend(host);
   const styles = document.createElement("style");
   styles.textContent = `
-    .feedback-help,.feedback-mobile {margin-top:8px;font-size:.88rem}
-    .feedback-help summary {min-height:32px}
-    .feedback-help p {margin:4px 0 8px}
-    .feedback-dialog {width:min(calc(100% - 24px),540px);max-height:90vh;overflow:auto;box-sizing:border-box;border:1px solid #444;color:#171717;background:white;padding:18px}
-    .feedback-dialog::backdrop {background:rgb(0 0 0 / 30%)}
+    #checkout-feedback-root {position:sticky;top:0;z-index:10}
+    .feedback-bar {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:5px 0;background:white}
+    .feedback-bar button {font-size:.84rem;padding:6px 10px}
+    .feedback-send {font-weight:650}
+    .feedback-dialog {width:min(calc(100% - 24px),560px);max-height:88vh;overflow:auto;box-sizing:border-box;border:1px solid #444;color:#171717;background:white;padding:18px;border-radius:12px}
+    .feedback-dialog::backdrop {background:rgb(0 0 0 / 35%)}
     .feedback-dialog h2,.feedback-dialog p,.feedback-dialog label {margin:0 0 9px}
     .feedback-dialog textarea {display:block;width:100%;min-height:5rem;margin:0 0 9px}
-    .feedback-actions {display:flex;flex-wrap:wrap;gap:6px}
+    .feedback-actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+    .feedback-list {list-style:none;padding:0;max-height:40vh;overflow:auto;overscroll-behavior:contain}
+    .feedback-list li {border-bottom:1px solid #ccc;padding:8px 0;overflow-wrap:anywhere}
+    .feedback-list p {white-space:pre-wrap;margin:4px 0}
+    .feedback-list button {font-size:.83rem;min-height:36px}
+    @media (max-width:680px) {.feedback-bar {justify-content:start}.feedback-bar button {min-height:44px}}
   `;
   document.head.appendChild(styles);
   const desktop = matchMedia("(min-width: 681px) and (any-hover: hover) and (any-pointer: fine)").matches;

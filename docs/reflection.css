@@ -1,0 +1,26 @@
+.learn-recall, .module-feedback, .course-feedback, .feedback-report { display:grid; gap:10px; min-width:0 }
+.recall-rule summary { min-height:44px; cursor:pointer; padding-block:10px; font-weight:650 }
+.module-scale button[aria-pressed=true], .rating-option input:checked + span { background:#272727; color:white; border-color:#272727 }
+.recall-explanation { padding-left:10px; border-left:2px solid #878787 }
+.module-feedback { gap:6px }
+.module-scale, .course-scale { display:grid; gap:5px }
+.module-scale { grid-template-columns:repeat(5,minmax(0,1fr)); max-width:370px }
+.module-feedback .scale-ends { max-width:370px }
+.scale-ends { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px; font-size:.8rem; color:#555 }
+.survey-status { font-size:.9rem }
+.survey-status:empty { display:none }
+.course-feedback fieldset { min-width:0; border:0; margin:4px 0; padding:0 }
+.course-feedback legend, .course-feedback > label { font-weight:600; padding:0; margin-bottom:7px }
+.course-scale { grid-template-columns:repeat(11,minmax(0,1fr)); margin:3px 0 7px }
+.course-feedback .rating-option { display:block; margin:0; position:relative }
+.rating-option span { display:grid; place-items:center; min-height:44px; border:1px solid #878787; border-radius:4px; cursor:pointer }
+.rating-option input:focus-visible + span { outline:2px solid currentColor; outline-offset:2px }
+.course-feedback textarea { min-height:70px }
+.course-feedback > button, .voice-demo button { justify-self:start }
+.voice-demo { display:grid; gap:6px; justify-items:start }
+.voice-demo output { font-variant-numeric:tabular-nums }
+.feedback-report h3:not(:first-child) { margin-top:5px }
+.feedback-report ul { padding-inline-start:20px }
+@media (max-width:560px) {
+  .course-scale { grid-template-columns:repeat(6,minmax(0,1fr)) }
+}

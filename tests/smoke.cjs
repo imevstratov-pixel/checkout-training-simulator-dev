@@ -99,9 +99,9 @@ async function enter(browser, role) {
   return { page, code: state.participantCode };
 }
 
-const cashierTraining = ['inspect', 'row:rice', 'minus', 'pay'];
-const cashierCoffee = ['inspect', 'row:coffee', 'minus', 'pay'];
-const cashierMilk = ['inspect', 'row:milk', 'plus', 'pay'];
+const cashierTraining = ['inspect', 'dec:rice', 'pay'];
+const cashierCoffee = ['inspect', 'dec:coffee', 'pay'];
+const cashierMilk = ['inspect', 'inc:milk', 'pay'];
 const adminTraining = ['bag', 'counter', 'row:tea', 'qty:1', 'procedure:refund', 'say:refund'];
 const adminJuice = ['bag', 'counter', 'row:juice', 'qty:1', 'procedure:refund', 'say:refund'];
 const adminSoap = ['bag', 'counter', 'row:soap', 'qty:1', 'procedure:hand', 'say:hand'];
@@ -122,19 +122,25 @@ async function cashierFlow(browser) {
   const training = await actions(page, ['hint', ...cashierTraining]);
   checkReview(training, true);
   assert.equal(training.case.hintUsed, true);
+  await page.locator('.recall-rule summary').click();
+  await page.locator('.recall-explanation').waitFor();
+  await submit(page,'/api/module-rating',() => page.locator('[data-module-score="5"]').click());
   await next(page);
   await page.locator('[data-action="inspect"]').waitFor();
   assert.equal(await page.locator('[data-action="hint"]').count(), 0);
   await capture(page, 'cashier-control');
-  await actions(page, ['ask', 'escalate', 'row:coffee', 'minus']);
+  await actions(page, ['ask', 'escalate', 'dec:coffee']);
   const coffee = await actions(page, ['pay']);
   assert.ok(coffee.case.receipt.some(row => /кофе/i.test(row.label) && row.qty === 1));
   assert.equal(coffee.case.total, 394);
   checkReview(coffee, true);
   assert.equal(coffee.case.hintUsed, false);
   await checkVisibleReview(page, coffee);
+  await submit(page,'/api/module-rating',() => page.locator('[data-module-score="2"]').click());
+  await submit(page,'/api/module-rating',() => page.locator('[data-module-score="4"]').click());
   await page.reload();
   await checkVisibleReview(page, coffee);
+  await page.locator('[data-module-score="4"][aria-pressed=true]').waitFor();
   const resumed = await page.request.get('/api/state');
   assert.equal((await resumed.json()).attemptNo, coffee.attemptNo);
   await next(page);
@@ -143,9 +149,14 @@ async function cashierFlow(browser) {
   assert.ok(milk.case.receipt.some(row => /йогурт/i.test(row.label) && row.qty === 2));
   assert.ok(milk.case.receipt.some(row => /молоко/i.test(row.label) && row.qty === 1));
   assert.equal(milk.case.total, milk.case.receipt.reduce((sum, r) => sum + r.price * r.qty, 0));
+  await submit(page,'/api/module-rating',() => page.locator('[data-module-score="3"]').click());
   const end = await next(page);
   assert.equal(end.screen, 'finish');
   assert.ok(end.summary.filter(s => s.stage > 0).every(s => s.firstSuccess));
+  await page.locator('.rating-option').filter({has:page.locator('input[value="10"]')}).click();
+  await page.locator('[data-voice=start]').click();
+  await page.waitForFunction(() => Number(document.querySelector('.voice-demo output')?.value?.split(':')[1]) >= 1);
+  await page.locator('[data-voice=stop]').click();
   await page.locator('textarea[name=text]').fill('Сложнее всего заметить пропущенное молоко.');
   const survey = await submit(page, '/api/survey', () => page.locator('[data-go=survey]').click());
   assert.equal(survey.surveySent, true);
@@ -241,7 +252,9 @@ function checkReports(report, learner, manager, negative) {
   assert.ok(attempts(learner,0)[0].hintUsed);
   assert.ok(attempts(manager,1)[0].success);
   assert.deepEqual(attempts(negative,1).sort((a,b) => a.attemptNo-b.attemptNo).map(a => a.success),[false,true]);
-  assert.ok(report.surveys.some(s => s.code === learner && /молоко/.test(s.text)));
+  assert.ok(report.surveys.some(s => s.code === learner && /молоко/.test(s.text) && s.voiceSeconds >= 1));
+  assert.deepEqual(report.feedbackMetrics.nps,{count:1,score:100});
+  assert.deepEqual(report.feedbackMetrics.csi.map(row => [row.stage,row.count,row.score]),[[0,1,100],[1,1,75],[2,1,50]]);
 }
 async function main() {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'checkout-wireframe-test-'));

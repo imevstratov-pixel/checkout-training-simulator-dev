@@ -100,24 +100,28 @@ class Handler(BaseHTTPRequestHandler):
         if not path.is_file():
             raise storage.RequestError(404, "Файл не найден.")
         kind = mimetypes.guess_type(name)[0] or "application/octet-stream"
-        self.send(200, path.read_bytes(), kind + "; charset=utf-8")
+        self.send(200, path.read_bytes(), kind if kind.startswith("image/") else kind + "; charset=utf-8")
 
     def get(self):
         route = urlsplit(self.path).path
         if route in ("/", "/staff"):
             self.serve_asset("index.html")
             return
-        assets = {"app.js", "styles.css", "agentation.js"}
+        assets = {"app.js", "styles.css", "agentation.js", "navigation.js", "reflection.css", "reflection.js",
+                  "cashier-scene.webp", "admin-scene.webp"}
         if route.removeprefix("/") in assets or route.removeprefix("/static/") in assets:
             self.serve_asset(route.rsplit("/", 1)[1])
             return
-        if route not in ("/report", "/api/state", "/api/report"):
+        if route not in ("/report", "/api/state", "/api/history", "/api/report"):
             raise storage.RequestError(404, "Страница не найдена.")
         jar = self.read_cookies()
         with closing(storage.connect(self.server.db_path)) as db:
             db.execute("BEGIN")
             if route == "/api/state":
                 self.json(200, storage.state_view(db, storage.lookup(db, jar.get(LEARNER, ""))))
+                return
+            if route == "/api/history":
+                self.json(200, storage.history_view(db, storage.lookup(db, jar.get(LEARNER, ""))))
                 return
             account = login_token(db, jar.get(STAFF, ""))
             if not account:
@@ -132,7 +136,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def post(self):
         route = urlsplit(self.path).path
-        allowed = {"start", "action", "retry", "next", "survey", "reset", "login", "logout"}
+        allowed = {"start", "action", "retry", "next", "module-rating", "survey", "reset", "login", "logout"}
         name = route.removeprefix("/api/")
         if route != "/api/" + name or name not in allowed:
             raise storage.RequestError(404, "Страница не найдена.")

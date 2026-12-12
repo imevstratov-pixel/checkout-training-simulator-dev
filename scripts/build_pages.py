@@ -35,7 +35,10 @@ def sample_report():
                 for choice in actions:
                     storage.update(db, storage.lookup(db, token), "action", {"id": choice})
                 if actions:
+                    storage.update(db, storage.lookup(db, token), "module-rating", {"score": 4 if role == "cashier" else 5})
                     storage.update(db, storage.lookup(db, token), "next", {})
+            if role == "cashier":
+                storage.update(db, storage.lookup(db, token), "survey", {"nps": 9, "text": "Я сверил количество пачек с чеком."})
         # These dates belong to the example, and stay stable between builds.
         db.execute("""UPDATE events SET time =
             strftime('%Y-%m-%dT%H:%M:%SZ', '2026-12-12 09:00:00', '+' || id || ' seconds')""")
@@ -45,7 +48,8 @@ def sample_report():
 def build():
     dest = ROOT / "docs"
     dest.mkdir(exist_ok=True)
-    for name in ("app.js", "styles.css", "agentation.js"):
+    for name in ("app.js", "styles.css", "agentation.js", "navigation.js", "reflection.css",
+                 "reflection.js", "cashier-scene.webp", "admin-scene.webp"):
         shutil.copyfile(ROOT / "static" / name, dest / name)
     shutil.copyfile(ROOT / "pages" / "learner.js", dest / "learner.js")
     with (dest / "cases-data.js").open("wb") as target:
@@ -54,6 +58,9 @@ def build():
     template = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     page = (template.replace('<html lang="ru">', '<html lang="ru" data-pages>')
             .replace('href="/styles.css"', 'href="./styles.css"')
+            .replace('href="/reflection.css"', 'href="./reflection.css"')
+            .replace('src="/reflection.js"', 'src="./reflection.js"')
+            .replace('src="/navigation.js"', 'src="./navigation.js"')
             .replace('href="/" class="brand"', 'href="./" class="brand"')
             .replace('<script defer src="/app.js"></script>',
                      '<script defer src="./cases-data.js"></script>\n'

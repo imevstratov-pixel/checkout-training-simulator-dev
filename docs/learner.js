@@ -39,6 +39,19 @@
     }
   }
 
+  function retainFeedback(session) {
+    // Completing a course clears the active session. Keep submitted answers
+    // independently, without storing the attempt history alongside them.
+    if (!storageAvailable) return;
+    try {
+      localStorage.setItem(storageKey + ":answers:" + session.participantCode, JSON.stringify({
+        role:session.role, modules:session.moduleRatings || {},
+        nps:session.finalFeedback?.nps ?? null, text:session.survey || "",
+        simulatedVoiceSeconds:session.finalFeedback?.voiceSeconds || 0
+      }));
+    } catch { /* The active page still works in memory when the browser is full. */ }
+  }
+
   function titleOf(id) { return cases.products[id][0]; }
   function priceOf(id) { return cases.products[id][1]; }
   function total(counts) {
@@ -63,6 +76,8 @@
     if (cashier) {
       for (const [id, quantity] of Object.entries(s.counts)) {
         if (quantity || s.seen.length) add("row:" + id, titleOf(id) + (quantity ? "" : " · сканировать"), "Выбрать товар");
+        if (quantity) add("dec:" + id, "Убрать одну штуку · " + titleOf(id), "Количество");
+        if (quantity < 99 && (quantity || s.seen.length || s.selected === id)) add("inc:" + id, "Добавить одну штуку · " + titleOf(id), "Количество");
       }
       if (s.selected) {
         const quantity = s.counts[s.selected];
@@ -98,7 +113,7 @@
       })),
       total: total(s.counts), evidence: s.seen.map(id => record.evidence[id].fact),
       actions: actionsFor(s), selectedRow: s.selected, note: s.note,
-      hintUsed: s.hintUsed, outcome: s.outcome
+      hintUsed: s.hintUsed, outcome: s.outcome, canUndo: !s.outcome && !!s._undo?.length
     };
   }
 
@@ -129,9 +144,25 @@
   }
 
   function act(s, id) {
+    if (id === "undo") {
+      if (s.outcome || !s._undo?.length) fail(400, "На этом экране нечего отменить.");
+      const usedHint = s.hintUsed;
+      Object.assign(s, s._undo.pop());
+      s.hintUsed ||= usedHint;
+      return;
+    }
     const record = cases[s.role][s.stage];
     if (!actionsFor(s).some(action => action.id === id)) fail(400, "Такое действие сейчас недоступно.");
     const [verb, value] = id.split(":");
+    if (verb === "pay" || verb === "say") {
+      delete s._undo;
+    } else {
+      const previous = {};
+      for (const key of ["counts", "seen", "selected", "qty", "procedure", "called", "hintUsed", "note"]) {
+        previous[key] = structuredClone(s[key]);
+      }
+      (s._undo ||= []).push(previous);
+    }
     const checked = s.seen.includes("bag") && s.seen.includes("counter");
     if (Object.hasOwn(record.evidence, verb)) {
       s.seen.push(verb);
@@ -151,7 +182,10 @@
         break;
       case "plus":
       case "minus":
-        s.counts[s.selected] += verb === "plus" ? 1 : -1;
+      case "inc":
+      case "dec":
+        if (verb === "inc" || verb === "dec") s.selected = value;
+        s.counts[s.selected] += verb === "plus" || verb === "inc" ? 1 : -1;
         s.note = (s.called ? "Администратор подтвердил изменение. " : "") + `${titleOf(s.selected)} — ${s.counts[s.selected]} шт. в чеке.`;
         break;
       case "escalate":
@@ -181,6 +215,9 @@
   }
 
   function opened(session, stage) {
+    if (session.current?.outcome) {
+      (session.completed ||= []).push({stage:session.stage, attemptNo:session.attemptNo, current:session.current});
+    }
     const record = cases[session.role][stage];
     session.attemptNo = session.stage === stage ? session.attemptNo + 1 : 1;
     session.stage = stage;
@@ -197,9 +234,9 @@
   }
 
   function stateView(session) {
-    if (!session) return {screen:"welcome",role:null,stage:null,attemptNo:null,participantCode:null,case:null,summary:[],surveySent:false,revision:0};
+    if (!session) return {screen:"welcome",role:null,stage:null,attemptNo:null,participantCode:null,case:null,summary:[],moduleRatings:{},surveySent:false,revision:0};
     const {screen, role, stage, attemptNo, participantCode, summary, revision} = session;
-    return {screen, role, stage, attemptNo, participantCode, summary, revision, surveySent:session.survey !== null,
+    return {screen, role, stage, attemptNo, participantCode, summary, revision, moduleRatings:{...session.moduleRatings}, surveySent:session.survey !== null,
       case:screen === "finish" ? null : caseView(session.current)};
   }
 
@@ -270,9 +307,25 @@
     return stateView(example);
   }
 
+  function historyView(session) {
+    const views = [stateView(null)];
+    if (!session) return {views};
+    const live = stateView(session);
+    for (const entry of [...(session.completed || []), session]) {
+      const base = {...live, stage:entry.stage, attemptNo:entry.attemptNo};
+      views.push({...base, screen:"case", case:caseView({...entry.current, outcome:null})});
+      if (entry.current.outcome) {
+        views.push({...base, screen:"review", case:caseView(entry.current)});
+      }
+    }
+    if (live.screen === "finish") views.push(live);
+    return {views};
+  }
+
   function request(path, data = {}) {
     let session = load();
     if (path === "state") return stateView(session);
+    if (path === "history") return historyView(session);
     if (path === "reset") { save(null); return stateView(null); }
     if (path === "start") {
       if (!roles.includes(data.role)) fail(400, "Выберите роль сотрудника.");
@@ -293,11 +346,24 @@
       } else if (path === "action") {
         if (session.screen !== "case") fail(409, "Эта попытка уже завершена.");
         takeAction(session, data.id);
+      } else if (path === "module-rating") {
+        if (session.screen !== "review") fail(409, "Оценка доступна после разбора покупки.");
+        if (!Number.isInteger(data.score) || data.score < 1 || data.score > 5) fail(400, "Выберите оценку от 1 до 5.");
+        session.moduleRatings = {...session.moduleRatings, [session.stage]:data.score};
+        retainFeedback(session);
       } else if (path === "survey") {
         if (session.screen !== "finish") fail(409, "Опрос доступен после контрольных кейсов.");
-        if (typeof data.text !== "string" || !data.text.trim() || data.text.trim().length > 2000) fail(400, "Введите ответ длиной от 1 до 2 000 символов.");
+        const text = data.text === undefined ? "" : data.text;
+        const nps = data.nps ?? null;
+        const seconds = data.voiceSeconds === undefined ? 0 : data.voiceSeconds;
+        if (typeof text !== "string" || text.trim().length > 2000) fail(400, "Ответ может содержать до 2 000 символов.");
+        if (nps !== null && (!Number.isInteger(nps) || nps < 0 || nps > 10)) fail(400, "Выберите оценку от 0 до 10.");
+        if (!Number.isInteger(seconds) || seconds < 0 || seconds > 60) fail(400, "Длительность демозаписи — до 60 секунд.");
+        if (!text.trim() && nps === null && !seconds) fail(400, "Выберите оценку или оставьте комментарий.");
         if (session.survey !== null) return stateView(session);
-        session.survey = data.text.trim();
+        session.survey = text.trim();
+        session.finalFeedback = {nps, voiceSeconds:seconds};
+        retainFeedback(session);
       } else fail(404, "Страница не найдена.");
     }
     session.revision++;

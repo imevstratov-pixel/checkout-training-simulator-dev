@@ -61,6 +61,17 @@ def initialize(db):
             outcome INTEGER
         );
         CREATE INDEX IF NOT EXISTS event_attempt ON events(attempt,id);
+        CREATE TABLE IF NOT EXISTS module_ratings(
+            learner INTEGER NOT NULL REFERENCES learners(id),
+            stage INTEGER NOT NULL CHECK(stage BETWEEN 0 AND 2),
+            score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 5),
+            PRIMARY KEY(learner, stage)
+        );
+        CREATE TABLE IF NOT EXISTS course_ratings(
+            learner INTEGER PRIMARY KEY REFERENCES learners(id),
+            nps INTEGER CHECK(nps BETWEEN 0 AND 10),
+            voice_seconds INTEGER NOT NULL DEFAULT 0 CHECK(voice_seconds BETWEEN 0 AND 60)
+        );
         CREATE TABLE IF NOT EXISTS staff_sessions(
             token TEXT PRIMARY KEY,
             account TEXT NOT NULL,
@@ -88,13 +99,17 @@ def open_attempt(db, learner_id, role, stage):
 
 def state_view(db, learner):
     result = dict(screen="welcome", role=None, stage=None, attemptNo=None, participantCode=None,
-                  case=None, summary=[], surveySent=False, revision=0)
+                  case=None, summary=[], moduleRatings={}, surveySent=False, revision=0)
     if learner is None:
         return result
     current = db.execute("SELECT * FROM attempts WHERE id=?", (learner["current_attempt"],)).fetchone()
     result.update(screen=learner["screen"], role=learner["role"], stage=current["stage"],
                   attemptNo=current["number"], participantCode=learner["code"],
                   surveySent=learner["survey"] is not None, revision=learner["revision"])
+    result["moduleRatings"] = {
+        str(row["stage"]): row["score"] for row in
+        db.execute("SELECT stage,score FROM module_ratings WHERE learner=?", (learner["id"],))
+    }
     if learner["screen"] in ("review", "case"):
         result["case"] = cases.view(json.loads(current["state"]))
     rows = db.execute("""SELECT stage,title,success FROM attempts WHERE learner=? AND stage>0
@@ -132,14 +147,34 @@ def update(db, learner, route, payload):
     screen = learner["screen"]
     current = db.execute("SELECT * FROM attempts WHERE id=?", (learner["current_attempt"],)).fetchone()
     learner_id = learner["id"]
+    if route == "module-rating":
+        if screen != "review":
+            raise RequestError(409, "Оценка доступна после разбора покупки.")
+        score = payload.get("score")
+        if type(score) is not int or not 1 <= score <= 5:
+            raise RequestError(400, "Выберите оценку от 1 до 5.")
+        db.execute("""INSERT INTO module_ratings(learner,stage,score) VALUES (?,?,?)
+                      ON CONFLICT(learner,stage) DO UPDATE SET score=excluded.score""",
+                   (learner_id, current["stage"], score))
+        db.execute("UPDATE learners SET revision=revision+1 WHERE id=?", (learner_id,))
+        return
     if route == "survey":
         if screen != "finish":
             raise RequestError(409, "Опрос доступен после контрольных кейсов.")
-        answer = payload.get("text")
-        if not isinstance(answer, str) or not 1 <= len(answer.strip()) <= 2000:
-            raise RequestError(400, "Введите ответ длиной от 1 до 2 000 символов.")
+        answer = payload.get("text", "")
+        nps = payload.get("nps")
+        seconds = payload.get("voiceSeconds", 0)
+        if not isinstance(answer, str) or len(answer.strip()) > 2000:
+            raise RequestError(400, "Ответ может содержать до 2 000 символов.")
+        if nps is not None and (type(nps) is not int or not 0 <= nps <= 10):
+            raise RequestError(400, "Выберите оценку от 0 до 10.")
+        if type(seconds) is not int or not 0 <= seconds <= 60:
+            raise RequestError(400, "Длительность демозаписи — до 60 секунд.")
+        if not answer.strip() and nps is None and not seconds:
+            raise RequestError(400, "Выберите оценку или оставьте комментарий.")
         if learner["survey"] is None:
             db.execute("UPDATE learners SET survey=?, revision=revision+1 WHERE id=?", (answer.strip(), learner_id))
+            db.execute("INSERT INTO course_ratings VALUES (?,?,?)", (learner_id, nps, seconds))
         return
     if route in ("retry", "next"):
         if screen != "review":
@@ -155,6 +190,8 @@ def update(db, learner, route, payload):
     state = json.loads(current["state"])
     action = payload.get("id")
     available = {item["id"]: item["label"] for item in cases.view(state)["actions"]}
+    if cases.view(state)["canUndo"]:
+        available["undo"] = "Отменить последнее действие"
     if not isinstance(action, str) or action not in available:
         raise RequestError(400, "Такое действие сейчас недоступно.")
     try:
@@ -170,6 +207,29 @@ def update(db, learner, route, payload):
                (current["id"], action, available[action], success))
     db.execute("UPDATE learners SET screen=?,revision=revision+1 WHERE id=?",
                ("review" if outcome is not None else "case", learner_id))
+
+
+def history_view(db, learner):
+    """Return read-only screens from this participant's own attempts."""
+    welcome = state_view(db, None)
+    if learner is None:
+        return {"views": [welcome]}
+    live = state_view(db, learner)
+    views = [welcome]
+    rows = db.execute("SELECT id,stage,number,state FROM attempts WHERE learner=? ORDER BY id", (learner["id"],))
+    for row in rows:
+        status = json.loads(row["state"])
+        base = dict(live, stage=row["stage"], attemptNo=row["number"])
+        if status["outcome"]:
+            # Committing a payment or reply changes the outcome only. This is
+            # the receipt and evidence as the trainee last saw them before committing.
+            views.append(dict(base, screen="case", case=cases.view({**status, "outcome": None})))
+            views.append(dict(base, screen="review", case=cases.view(status)))
+        else:
+            views.append(dict(base, screen="case", case=cases.view(status)))
+    if live["screen"] == "finish":
+        views.append(live)
+    return {"views": views}
 
 
 def report(db, account):
@@ -202,7 +262,15 @@ def report(db, account):
         unfinished = sum(person.get(1) is None or person.get(2) is None for person in people.values())
         roles.append(dict(role=role, started=started, passed=passed, unfinished=unfinished,
                           percent=round(100 * passed / started) if started else 0))
-    surveys = [dict(row) for row in db.execute("SELECT code,survey AS text FROM learners WHERE survey IS NOT NULL ORDER BY id DESC")]
+    surveys = [dict(row) for row in db.execute("""SELECT l.code,l.survey AS text,
+               COALESCE(c.voice_seconds,0) AS voiceSeconds FROM learners l LEFT JOIN course_ratings c
+               ON c.learner=l.id WHERE l.survey IS NOT NULL AND (l.survey<>'' OR c.voice_seconds>0)
+               ORDER BY l.id DESC""")]
+    module_rows = [dict(row) for row in db.execute("""SELECT stage,COUNT(*) AS count,
+                   ROUND(25*(AVG(score)-1),1) AS score FROM module_ratings GROUP BY stage ORDER BY stage""")]
+    nps_row = db.execute("""SELECT COUNT(nps) AS count,
+           ROUND(100.0*(SUM(nps>=9)-SUM(nps<=6))/NULLIF(COUNT(nps),0),1) AS score FROM course_ratings""").fetchone()
+    metrics = dict(csi=module_rows, nps=dict(nps_row))
     events = []
     for row in db.execute("""SELECT l.code,l.role,a.stage,a.number AS attemptNo,e.label AS choice,
                                     e.time,e.outcome,ROW_NUMBER() OVER (PARTITION BY a.id ORDER BY e.id) AS step
@@ -213,4 +281,4 @@ def report(db, account):
             event["outcome"] = bool(event["outcome"])
         events.append(event)
     return dict(account=account, roles=roles, cases=[counts[k] for k in sorted(counts)],
-                attempts=attempts, surveys=surveys, events=events)
+                attempts=attempts, surveys=surveys, events=events, feedbackMetrics=metrics)

@@ -1,4 +1,5 @@
 """Учебные покупки. Клиент получает только доступные ему сведения и действия."""
+from copy import deepcopy
 
 PRODUCTS = {
     "rice": ("Рис", 90), "coffee": ("Кофе", 340), "bread": ("Хлеб", 54),
@@ -75,6 +76,10 @@ def _cash_actions(state):
         if qty or state["seen"]:
             label = PRODUCTS[item][0] if qty else f"{PRODUCTS[item][0]} · сканировать"
             actions.append(_action("row:" + item, label, "Выбрать товар"))
+        if qty:
+            actions.append(_action("dec:" + item, f"Убрать одну штуку · {PRODUCTS[item][0]}", "Количество"))
+        if qty < 99 and (qty or state["seen"] or state["selected"] == item):
+            actions.append(_action("inc:" + item, f"Добавить одну штуку · {PRODUCTS[item][0]}", "Количество"))
     selected = state["selected"]
     if selected:
         qty = state["counts"][selected]
@@ -140,7 +145,7 @@ def view(state):
         "receiptTitle": "Открытый чек" if cashier else "Оплаченный чек",
         "receipt": rows, "total": _total(state["counts"]), "evidence": evidence,
         "actions": actions, "selectedRow": state["selected"], "note": state["note"], "hintUsed": state["hintUsed"],
-        "outcome": state["outcome"],
+        "outcome": state["outcome"], "canUndo": bool(state.get("_undo")) and not state["outcome"],
     }
 
 
@@ -149,7 +154,7 @@ def _hint(state):
         if not state["seen"]:
             return "Осмотрите покупку или спросите покупателя о количестве. Сравните его с чеком."
         if state["counts"] != _case(state)["basket"]:
-            return "На прилавке одна пачка риса. Откройте строку «Рис» и оставьте в чеке одну пачку."
+            return "На прилавке одна пачка риса. Измените количество в чеке кнопками «−» и «+», чтобы в нём осталась одна пачка."
         return "Сумма за одну пачку риса — 90 ₽. Если количество совпадает, примите оплату."
     if set(state["seen"]) != {"bag", "counter"}:
         return "Проверьте пакет и прилавок. Сопоставьте количество пачек с оплаченным чеком."
@@ -204,10 +209,24 @@ def _finish_admin(state, reply):
 
 
 def act(state, action_id):
+    if action_id == "undo":
+        if state["outcome"] or not state.get("_undo"):
+            raise ValueError("На этом экране нечего отменить.")
+        used_hint = state["hintUsed"]
+        previous = state["_undo"].pop()
+        state.update(previous)
+        state["hintUsed"] = state["hintUsed"] or used_hint
+        return
     available = {action["id"] for action in view(state)["actions"]}
     if not isinstance(action_id, str) or action_id not in available:
         raise ValueError("Это действие недоступно на текущем шаге.")
     verb, _, value = action_id.partition(":")
+    if verb in ("pay", "say"):
+        state.pop("_undo", None)
+    else:
+        before = {key: deepcopy(state[key]) for key in
+                  ("counts", "seen", "selected", "qty", "procedure", "called", "hintUsed", "note")}
+        state.setdefault("_undo", []).append(before)
     if verb == "hint":
         state["hintUsed"] = True
         state["note"] = _hint(state)
@@ -218,9 +237,11 @@ def act(state, action_id):
     elif verb == "row":
         state["selected"] = value
         state["note"] = f"Выбран товар «{PRODUCTS[value][0]}». В чеке {state['counts'][value]} шт."
-    elif verb in ("plus", "minus"):
+    elif verb in ("plus", "minus", "inc", "dec"):
+        if verb in ("inc", "dec"):
+            state["selected"] = value
         item = state["selected"]
-        state["counts"][item] += 1 if verb == "plus" else -1
+        state["counts"][item] += 1 if verb in ("plus", "inc") else -1
         confirmed = "Администратор подтвердил изменение. " if state["called"] else ""
         state["note"] = f"{confirmed}{PRODUCTS[item][0]} — {state['counts'][item]} шт. в чеке."
     elif verb == "escalate":
