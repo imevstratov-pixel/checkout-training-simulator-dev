@@ -48,7 +48,7 @@ function ReviewTools({desktop}) {
     drafts.current.delete(screen.url);
     refresh();
     dialog.current.close();
-    setStatus("Замечание добавлено в общий список.");
+    setStatus("Замечание в списке. Можно перейти к следующему экрану.");
   }
 
   function addAnnotation(annotation) {
@@ -72,11 +72,11 @@ function ReviewTools({desktop}) {
   async function copyAll() {
     try {
       await navigator.clipboard.writeText(details.body);
-      setStatus("Весь список скопирован.");
+      setStatus("Список скопирован. Вставьте его в описание задачи на GitHub.");
     } catch {
       copyField.current.focus();
       copyField.current.select();
-      setStatus("Текст выделен. Выберите «Копировать» в меню браузера.");
+      setStatus("Список выделен. Нажмите «Копировать» в меню браузера.");
     }
   }
 
@@ -84,7 +84,7 @@ function ReviewTools({desktop}) {
     <div className="feedback-bar">
       <button type="button" onClick={openNote}>Добавить замечание</button>
       <button type="button" className="feedback-send" onClick={openBatch}
-        data-review-send="">Отправить все правки ({notes.length})</button>
+        data-review-send="">Посмотреть правки · {notes.length}</button>
     </div>
     <div className="sr" role="status">{status}</div>
     {desktop && <Agentation appName="Учебная касса" useHashLocation
@@ -101,7 +101,7 @@ function ReviewTools({desktop}) {
       {panel === "write" && <form onSubmit={addText}>
         <h2 id="feedback-title">Замечание к экрану</h2>
         <p>{screen.label}</p>
-        <label htmlFor="checkout-feedback-text">Что изменить?</label>
+        <label htmlFor="checkout-feedback-text">Что здесь поправить?</label>
         <textarea id="checkout-feedback-text" value={text} autoFocus onChange={event => {
           drafts.current.set(screen.url, event.target.value);
           setText(event.target.value);
@@ -113,23 +113,23 @@ function ReviewTools({desktop}) {
       </form>}
       {panel === "batch" && <>
         <h2 id="feedback-title">Все правки к прототипу</h2>
-        {isTemporaryQueue() && <p>Хранилище браузера недоступно. Перед закрытием страницы перенесите замечания в GitHub.</p>}
+        {isTemporaryQueue() && <p>Браузер не сохраняет новые замечания. Перенесите их в GitHub перед обновлением или закрытием страницы.</p>}
         {notes.length ? <>
           <ul className="feedback-list">{notes.map(note =>
             <li key={note.id}>
               <div><strong>{note.screen.label}</strong>{note.element && <span className="meta"> · {note.element}</span>}</div>
               <p>{note.text}</p>
-              <button type="button" onClick={() => remove(note.id)}>Исключить из отправки</button>
+              <button type="button" onClick={() => remove(note.id)}>Убрать из списка</button>
             </li>
           )}</ul>
-          <p>В GitHub откроется одна публичная задача со всеми выбранными правками и ссылками на экраны. Проверьте текст и нажмите Create issue.</p>
           {details.requiresPaste && <>
-            <p>Этот список длиннее ссылки GitHub. Скопируйте его целиком и вставьте в описание задачи.</p>
+            <p>Список не помещается в ссылку. Скопируйте его и вставьте в описание задачи на GitHub.</p>
             <textarea aria-label="Полный список правок" readOnly ref={copyField} value={details.body} />
             <button type="button" onClick={copyAll}>Скопировать все правки</button>
             <p role="status">{status}</p>
           </>}
-        </> : <p>Пока пусто. Нажмите «Добавить замечание» на нужном экране{desktop ? " или отметьте элемент через Agentation в правом нижнем углу" : ""}.</p>}
+          <p>В GitHub проверьте список и нажмите «Create issue». Замечания и ссылки на экраны станут публичными.</p>
+        </> : <p>На нужном экране нажмите «Добавить замечание».{desktop && " Чтобы отметить конкретную кнопку или надпись, включите Agentation справа внизу."}</p>}
         <div className="feedback-actions">
           {notes.length > 0 && <a className="button strong" href={details.url} target="_blank" rel="noopener noreferrer">Открыть черновик в GitHub</a>}
           <button type="button" onClick={() => dialog.current.close()}>Закрыть</button>

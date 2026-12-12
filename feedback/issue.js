@@ -1,8 +1,8 @@
 const issueForm = "https://github.com/imevstratov-pixel/checkout-training-simulator-dev/issues/new";
 const demo = "https://imevstratov-pixel.github.io/checkout-training-simulator-dev/";
 const roleNames = { cashier: "Кассир", admin: "Администратор" };
-const stages = ["тренировка", "покупка 1", "покупка 2"];
-const views = { case: "сценарий", review: "разбор", finish: "итог" };
+const stages = ["тренировка", "первая покупка", "вторая покупка"];
+const views = { case: "работа с чеком", review: "разбор", finish: "итог" };
 
 // Construct shareable screen links from a short allowlist. Browser addresses and
 // Agentation's raw output can contain private query parameters or local URLs.
@@ -45,14 +45,14 @@ export function issueDetails(notes) {
   for (const group of byScreen.values()) {
     const {label, url} = group[0].screen;
     const items = group.map((note, i) => (i + 1) + ". " + (note.element ? "[" + note.element + "] " : "") + note.text);
-    blocks.push("Экран: " + label + "\n" + url + "\n\n" + items.join("\n\n"));
+    blocks.push("## " + label + "\n" + url + "\n\n" + items.join("\n\n"));
   }
   const body = blocks.join("\n\n---\n\n");
   const url = new URL(issueForm);
-  const title = byScreen.size === 1 ? notes[0].screen.label : "Правки по тренажёру";
+  const title = byScreen.size === 1 ? notes[0].screen.label : "Правки к тренажёру";
   url.searchParams.set("title", "[Прототип] " + title);
   url.searchParams.set("body", body);
   const requiresPaste = url.href.length > 3600;
-  if (requiresPaste) url.searchParams.set("body", "Вставьте сюда полный список правок из тренажёра.");
+  if (requiresPaste) url.searchParams.set("body", "Вставьте сюда список правок из тренажёра.");
   return {url: url.href, body, requiresPaste};
 }

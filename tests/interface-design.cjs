@@ -145,7 +145,7 @@ async function bagMismatch(page) {
   await action(page,'counter').click();
   await action(page,'procedure:refund').click();
   await action(page,'say:refund').click();
-  await page.getByRole('heading',{name:'Обращение решено'}).waitFor();
+  await page.getByRole('heading',{name:'Вы вернули переплату'}).waitFor();
 }
 
 async function dashboards(page) {

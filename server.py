@@ -21,8 +21,8 @@ LEARNER = "checkout_learner"
 STAFF = "checkout_staff"
 FORBIDDEN = """<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport"
 content="width=device-width, initial-scale=1"><title>Доступ к отчёту закрыт</title><main>
-<h1>Доступ к отчёту закрыт</h1><p>Для просмотра войдите под аккаунтом автора или заказчика.</p>
-<p><a href="/staff">Войти в отчёт</a></p><p><a href="/">Вернуться в тренажёр</a></p></main></html>"""
+<h1>Доступ к отчёту закрыт</h1><p>Результаты участников видят автор и заказчик. Войдите в свой аккаунт.</p>
+<p><a href="/staff">Войти</a></p><p><a href="/">Вернуться в тренажёр</a></p></main></html>"""
 
 
 def login_token(db, token):
@@ -73,26 +73,26 @@ class Handler(BaseHTTPRequestHandler):
             allowed.update(("127.0.0.1", "localhost"))
         host = self.headers.get("Host", "").lower()
         if host not in allowed:
-            raise storage.RequestError(403, "Этот адрес сервера недоступен.")
+            raise storage.RequestError(403, "Откройте тренажёр по адресу, который сервер показал при запуске.")
         origin = self.headers.get("Origin")
         if self.command == "POST" and origin and origin != "http://" + host:
-            raise storage.RequestError(403, "Запрос с другого сайта отклонён.")
+            raise storage.RequestError(403, "Вернитесь во вкладку тренажёра и повторите действие.")
 
     def get_body(self):
         if self.headers.get_content_type() != "application/json":
-            raise storage.RequestError(415, "Ожидается JSON.")
+            raise storage.RequestError(415, "Передайте данные в формате JSON.")
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
-            raise storage.RequestError(400, "Некорректная длина запроса.")
+            raise storage.RequestError(400, "Укажите длину запроса в байтах.")
         if not 0 < length <= 16384:
-            raise storage.RequestError(400, "Некорректный объём запроса.")
+            raise storage.RequestError(400, "Размер запроса должен быть от 1 до 16 384 байт.")
         try:
             result = json.loads(self.rfile.read(length))
         except (ValueError, UnicodeDecodeError):
-            raise storage.RequestError(400, "Некорректный JSON.")
+            raise storage.RequestError(400, "Проверьте синтаксис JSON.")
         if not isinstance(result, dict):
-            raise storage.RequestError(400, "Ожидается объект JSON.")
+            raise storage.RequestError(400, "Передайте данные одним объектом JSON.")
         return result
 
     def serve_asset(self, name):
@@ -152,10 +152,10 @@ class Handler(BaseHTTPRequestHandler):
             if name == "login":
                 account, password = payload.get("account"), payload.get("password")
                 if not isinstance(account, str) or not isinstance(password, str):
-                    raise storage.RequestError(400, "Введите аккаунт и пароль.")
+                    raise storage.RequestError(400, "Выберите аккаунт и введите пароль.")
                 expected = self.server.passwords.get(account, "")
                 if not expected or not hmac.compare_digest(expected.encode(), password.encode()):
-                    raise storage.RequestError(403, "Проверьте аккаунт и пароль.")
+                    raise storage.RequestError(403, "Не удалось войти. Проверьте аккаунт и пароль.")
                 token = secrets.token_urlsafe(32)
                 now = int(time.time())
                 db.execute("DELETE FROM staff_sessions WHERE expires<=? OR token=?", (now, storage.token_hash(staff_token)))

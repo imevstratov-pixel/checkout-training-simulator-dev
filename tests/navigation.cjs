@@ -47,12 +47,12 @@ async function check(browser, url) {
   await nav("resume");
   await heading("Разбор покупки");
   await page.locator('[data-go="next"]').click();
-  await heading("Покупка с кофе");
+  await heading("Хлеб и кофе");
   await page.goBack();
   await heading("Разбор покупки");
   assert.ok(await page.locator('[data-go="next"]').isDisabled());
   await page.goForward();
-  await heading("Покупка с кофе");
+  await heading("Хлеб и кофе");
   assert.ok(await page.locator('[data-action="pay"]').isEnabled());
   const control = await remote();
   assert.equal(control.stage,1);
@@ -65,7 +65,7 @@ async function check(browser, url) {
   await nav("forward");
   await heading("Разбор покупки");
   await nav("resume");
-  await heading("Покупка с кофе");
+  await heading("Хлеб и кофе");
   assert.equal((await remote()).revision,control.revision,"Viewing history cannot mutate current assessment");
   if (await page.evaluate(() => document.documentElement.hasAttribute("data-pages"))) {
     const shared = new URL(url);
@@ -75,9 +75,9 @@ async function check(browser, url) {
     await heading("Разбор покупки");
     const committed = await remote();
     await nav("back");
-    await heading("Проверка суммы");
+    await heading("Сколько стоят сок и печенье?");
     await page.reload();
-    await heading("Проверка суммы");
+    await heading("Сколько стоят сок и печенье?");
     assert.ok(await page.locator('[data-action="say:refund"]').isDisabled());
     await nav("resume");
     await heading("Разбор покупки");
@@ -93,12 +93,12 @@ async function check(browser, url) {
     };
     await changeFragment('#cashier/0/case','Покупатель спешит');
     await action('inspect');
-    await changeFragment('#admin/1/case','Проверка суммы');
+    await changeFragment('#admin/1/case','Сколько стоят сок и печенье?');
     await page.goBack();
     await heading('Покупатель спешит');
     assert.equal(new URL(page.url()).hash,'#cashier/0/case');
     await page.goForward();
-    await heading('Проверка суммы');
+    await heading('Сколько стоят сок и печенье?');
     assert.equal(new URL(page.url()).hash,'#admin/1/case');
     await action('bag');
     assert.equal((await remote()).case.evidence[0].label,'В пакете');

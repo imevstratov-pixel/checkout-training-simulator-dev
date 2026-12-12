@@ -21,7 +21,7 @@ async function main() {
     await rule.locator('summary').click();
     assert.match(await rule.locator('p').innerText(),/пачек/);
     await page.locator('[data-module-score="4"]').click();
-    await page.getByText('Ваша оценка сохранена: 4 из 5.').waitFor();
+    await page.getByText('Сохранили вашу оценку — 4 из 5.').waitFor();
     await page.reload();
     await page.locator('[data-module-score="4"][aria-pressed=true]').waitFor();
     await page.locator('[data-go=next]').click();

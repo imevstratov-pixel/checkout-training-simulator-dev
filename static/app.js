@@ -25,14 +25,27 @@ async function request(path, data) {
     options.headers = {"Content-Type": "application/json"};
     options.body = JSON.stringify(data);
   }
-  const response = await fetch("/api/" + path, options);
-  const payload = await response.json();
+  const {response, payload} = await fetchJSON("/api/" + path, options);
   if (!response.ok) {
-    const error = new Error(payload.error || "Действие не выполнено. Попробуйте ещё раз.");
+    const error = new Error(payload?.error || "Не получилось выполнить действие. Повторите попытку.");
     error.status = response.status;
     throw error;
   }
   return payload;
+}
+
+async function fetchJSON(url, options) {
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch {
+    throw new Error("Не удалось связаться с сервером. Проверьте подключение и повторите попытку.");
+  }
+  try {
+    return {response, payload:await response.json()};
+  } catch {
+    throw new Error("Не удалось загрузить данные. Обновите страницу.");
+  }
 }
 
 function heading(text) {
@@ -40,7 +53,7 @@ function heading(text) {
 }
 
 function progress(index) {
-  return '<ol class="path" aria-label="Этапы прохождения">' + steps.map((step, i) =>
+  return '<ol class="path" aria-label="Шаги тренажёра">' + steps.map((step, i) =>
     '<li' + (i === index ? ' aria-current="step"' : '') + '>' + step + '</li>').join("") + '</ol>';
 }
 
@@ -72,26 +85,26 @@ function scene(role, extra = "") {
 }
 
 const dashboardURL = "./?" + (isReview ? "review=1&" : "") + "example=report";
-const dashboardLink = () => '<a class="report-link" data-dashboard href="' + dashboardURL + '">Дашборд · демо</a>';
+const dashboardLink = () => '<a class="report-link" data-dashboard href="' + dashboardURL + '">Пример дашборда</a>';
 const headerDashboard = document.querySelector(".mast [data-dashboard]");
 headerDashboard.href = dashboardURL;
 if (params.get("example") === "report") headerDashboard.setAttribute("aria-current", "page");
 
 function welcome() {
   if (finishedHere) return '<div class="reading completed">' + heading("Обучение закончено") +
-    '<p>Вы прошли тренировку и две самостоятельные покупки. Можно закрыть эту вкладку.</p>' +
-    '<div class="actions"><button data-fluid-button="secondary" data-ui="restart">Выбрать роль для нового прохождения</button>' +
+    '<p>Вы разобрали три покупки. Теперь можно закрыть вкладку.</p>' +
+    '<div class="actions"><button data-fluid-button="secondary" data-ui="restart">Начать заново</button>' +
     dashboardLink() + '</div></div>';
   const card = (role, description, label) => '<section class="role role-' + role + '">' + scene(role) +
     '<div class="role-body"><h2>' + roles[role] + '</h2><p>' + description + '</p><button class="strong" data-fluid-button="primary" data-role="' +
     role + '">' + label + '</button></div></section>';
   return '<div class="welcome-intro">' + heading("Выберите роль") +
-    '<p class="intro">Одна тренировка с подсказкой и две покупки, которые вы проведёте сами.</p></div><div class="roles">' +
-    card("cashier", "Сверьте товары на ленте с чеком и примите оплату.", "Начать как кассир") +
-    card("admin", "Разберитесь с чеком, за который покупатель уже заплатил.", "Начать как администратор") +
+    '<p class="intro">На тренировке можно взять подсказку. Затем вы разберёте две покупки самостоятельно.</p></div><div class="roles">' +
+    card("cashier", "Покупатель готов платить. Сверьте товары на ленте с чеком.", "Встать за кассу") +
+    card("admin", "Покупатель вернулся с чеком. Разберитесь, за что он заплатил и что забрал.", "Помочь покупателю") +
     '</div><p class="data-note">' + (isPages
-      ? 'Прогресс и ответы на опросы сохраняются в этом браузере.'
-      : 'Под кодом участника сохраняются действия, время, подсказки, ответы на опросы и результаты. Отчёт доступен автору проекта и заказчику.') + '</p>';
+      ? 'Этот браузер запомнит, где вы остановились, и сохранит ваши ответы.'
+      : 'Автор и заказчик видят в отчёте ваш код, действия, время, подсказки, отзывы и результаты.') + '</p>';
 }
 
 function actionButton(action, extra = "", label = action.label) {
@@ -100,7 +113,10 @@ function actionButton(action, extra = "", label = action.label) {
 }
 
 function quantityButton(action, symbol) {
-  if (!action) return '<button type="button" class="adjust" disabled aria-label="Достигнут предел">' + symbol + '</button>';
+  if (!action) {
+    const limit = symbol === "−" ? "В чеке уже 0 штук" : "В чеке уже 99 штук";
+    return '<button type="button" class="adjust" disabled aria-label="' + limit + '">' + symbol + '</button>';
+  }
   return '<button type="button" class="adjust" data-action="' + escapeHTML(action.id) + '" aria-label="' +
     escapeHTML(action.label) + '">' + symbol + '</button>';
 }
@@ -109,7 +125,7 @@ function receipt(c) {
   const entries = c.receipt.map(item => '<li class="ticket-line"><span>' + escapeHTML(item.label) +
     '<small>' + item.qty + ' × ' + money(item.price) + '</small></span><b>' + money(item.qty * item.price) + '</b></li>').join("");
   return '<section class="ticket"><h2>' + escapeHTML(c.receiptTitle) + '</h2><ul class="ticket-lines">' +
-    (entries || '<li>В чеке пока нет товаров.</li>') + '</ul><div class="total"><span>Итого</span><strong>' +
+    (entries || '<li>Чек пока пуст.</li>') + '</ul><div class="total"><span>Итого</span><strong>' +
     money(c.total) + '</strong></div><div class="barcode" aria-hidden="true"></div></section>';
 }
 
@@ -122,15 +138,15 @@ function terminal(c, cashier, actions) {
       '</span>' + quantityButton(actions.get("inc:" + item.id), "+") + '</div></li>').join("");
     const missing = c.actions.filter(a => a.id.startsWith("inc:") && !c.receipt.some(item => a.id === "inc:" + item.id));
     controls = '<ul class="pos-lines">' + rows + '</ul><div class="scanner-actions"><button type="button" data-scanner aria-haspopup="dialog">' +
-      '<span class="scan-icon" aria-hidden="true"></span>Сканер товаров</button>' +
-      missing.map(a => actionButton(a, "scan", "Сканировать · " + a.label.split(" · ").at(-1))).join("") +
+      '<span class="scan-icon" aria-hidden="true"></span>Сканировать товар</button>' +
+      missing.map(a => actionButton(a, "scan", "Сканировать «" + a.label.split(" · ").at(-1) + "»")).join("") +
       '</div><div class="decision-actions">' + actionButton(actions.get("pay"), "strong", "Принять оплату") +
       (actions.has("escalate") ? actionButton(actions.get("escalate"), "secondary", "Позвать администратора") : "") + '</div>';
   } else {
     const options = c.actions.filter(a => /^(qty:|procedure:|say:)/.test(a.id));
     const pick = c.actions.filter(a => a.id.startsWith("row:"));
     const question = !selected ? "Какую строку чека проверить?" : options[0]?.id.startsWith("qty:") ?
-      "Сколько штук будете возвращать или выдавать?" : options[0]?.group;
+      "Выберите количество для операции" : options[0]?.group;
     controls = '<h3 class="pos-question">' + escapeHTML(question) + '</h3><div class="decision-actions">' +
       pick.map(a => actionButton(a, "choice", a.label + " · " + c.receipt.find(item => a.id === "row:" + item.id).qty + " шт. в чеке")).join("") +
       options.map(a => actionButton(a, "choice")).join("") +
@@ -140,7 +156,7 @@ function terminal(c, cashier, actions) {
     money(c.total) + '</strong><span class="screen-detail">' + (selected ? 'Строка · ' + escapeHTML(selected.label) :
       c.receipt.map(item => escapeHTML(item.label) + ' × ' + item.qty).join("  /  ") || "Чек пуст") + '</span></div>';
   return '<section class="decision" data-terminal><div class="pos-title"><span class="pilot" aria-hidden="true"></span><h2>' +
-    (cashier ? 'Решение на кассе' : 'Решение по обращению') + '</h2></div>' + screen + controls + '</section>';
+    (cashier ? 'Касса' : 'Касса администратора') + '</h2></div>' + screen + controls + '</section>';
 }
 
 function openScanner() {
@@ -148,8 +164,8 @@ function openScanner() {
   dialog.className = "scanner-dialog";
   dialog.setAttribute("aria-labelledby","scanner-title");
   const options = state.case.actions.filter(a => a.id.startsWith("inc:"));
-  dialog.innerHTML = '<h2 id="scanner-title">Сканер товаров</h2><p>' + (options.length ? 'Выберите товар, чтобы добавить одну штуку в чек.' :
-    'Сейчас добавить нечего. Закройте сканер и сверьте покупку с чеком.') + '</p><div class="decision-actions">' +
+  dialog.innerHTML = '<h2 id="scanner-title">Сканер товаров</h2><p>' + (options.length ? 'Нажмите на товар. В чеке появится ещё одна штука.' :
+    'Сейчас добавить товар нельзя. Закройте сканер и сверьтесь с чеком.') + '</p><div class="decision-actions">' +
     options.map(a => '<button data-scan="' + escapeHTML(a.id) + '">' + escapeHTML(a.label.split(" · ").at(-1)) + '</button>').join("") +
     '</div><button data-close>Закрыть сканер</button>';
   const trigger = app.querySelector("[data-scanner]");
@@ -192,8 +208,8 @@ function interaction(s) {
     (actions.has("hint") ? hintButton(Boolean(currentHint && hint.open)) : '') + '</div>' +
     (currentHint && hint.open ? '<p class="note hint-card">' + escapeHTML(c.note) + '</p>' : '') +
     '<article class="desk"><div class="case-context"><div class="conversation">' + scene(s.role) +
-    '<blockquote><span>Покупатель</span><p>«' + escapeHTML(c.quote.replace(/[.]$/, "")) + '»</p></blockquote></div>' +
-    '<section class="checks"><h2>Сверка покупки</h2>' + evidence(c) +
+    '<blockquote><span>Покупатель</span><p>«' + escapeHTML(c.quote.replace(/\.$/, "")) + '»</p></blockquote></div>' +
+    '<section class="checks"><h2>' + (checks.length ? 'Сверьте покупку' : 'Что вы проверили') + '</h2>' + evidence(c) +
     (checks.length ? '<div class="actions">' + checks.map(a => actionButton(a)).join("") + '</div>' : '') +
     '</section></div><div class="workstation">' + terminal(c, cashier, actions) +
     (c.note && !currentHint ? '<p class="note action-note">' + escapeHTML(c.note) + '</p>' : '') +
@@ -203,23 +219,23 @@ function interaction(s) {
 function review(s) {
   const c = s.case;
   const out = c.outcome;
-  const next = ["Начать первую покупку", "Начать вторую покупку", "Открыть мои результаты"][s.stage];
+  const next = ["Начать первую покупку", "Начать вторую покупку", "Посмотреть результат"][s.stage];
   return progress(s.stage) + '<div class="reading">' + heading("Разбор покупки") +
     '<section class="frame outcome"><h2>' + escapeHTML(out.title) + '</h2><p>' + escapeHTML(out.text) + '</p></section>' +
     Reflection.recall(s) + '<details class="frame paid-details"><summary>Посмотреть оплаченный чек</summary>' +
     receipt({...c,receiptTitle:"Оплаченный чек"}) + '</details>' + Reflection.moduleSurvey(s) +
     '<div class="actions review-nav"><button class="strong" data-fluid-button="primary" data-go="next">' + next +
-    '</button><button data-go="retry">Попробовать ещё раз</button></div>' +
-    (s.stage > 0 ? '<p class="meta">Первая попытка сохранена. Повтор учитывается отдельно.</p>' : '') + '</div>';
+    '</button><button data-go="retry">Повторить покупку</button></div>' +
+    (s.stage > 0 ? '<p class="meta">После повтора результат первой попытки сохранится.</p>' : '') + '</div>';
 }
 
 function finish(s) {
   const passed = s.summary.length === 2 && s.summary.every(item => item.firstSuccess);
   const entries = s.summary.map(item => '<li><strong>' + escapeHTML(item.title) + '</strong><span>Первая попытка — ' +
-    (item.firstSuccess ? 'зачёт' : 'ошибка') + (item.attempts > 1 ? '. Попыток: ' + item.attempts +
+    (item.firstSuccess ? 'зачёт' : 'ошибка') + (item.attempts > 1 ? '. Всего попыток — ' + item.attempts +
     '. Последняя — ' + (item.lastSuccess ? 'зачёт' : 'ошибка') : '') + '.</span></li>').join("");
-  return progress(3) + '<div class="reading">' + heading("Итог прохождения") +
-    '<section class="frame"><h2>' + (passed ? 'Оба кейса сданы с первой попытки' : 'Контроль завершён') +
+  return progress(3) + '<div class="reading">' + heading("Ваш результат") +
+    '<section class="frame"><h2>' + (passed ? 'Вы справились с обеими покупками с первого раза' : 'Как прошли две покупки') +
     '</h2><ul class="summary-list">' + entries + '</ul></section>' + Reflection.finalSurvey(s) +
     '<div class="actions"><button class="strong" data-fluid-button="primary" data-go="reset">Закончить обучение</button>' + dashboardLink() + '</div></div>';
 }
@@ -283,7 +299,7 @@ function grid(headers, rows, empty) {
 
 function login() {
   context.textContent = "Отчёт";
-  app.innerHTML = heading("Вход в отчёт") + '<form id="login" class="form"><div><label for="account">Аккаунт</label>' +
+  app.innerHTML = heading("Войти в закрытый отчёт") + '<form id="login" class="form"><div><label for="account">Ваша роль</label>' +
     '<select name="account" id="account"><option value="author">Автор проекта</option><option value="customer">Заказчик</option></select></div>' +
     '<div><label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>' +
     '<button class="strong" type="submit">Войти</button></form>';
@@ -301,9 +317,10 @@ function report(data, example = false) {
     return;
   }
   context.textContent = accounts[data.account] || "";
-  const metrics = data.roles.map(row => '<div class="frame"><h2>' + roles[row.role] + '</h2><p class="stats"><strong>' +
-    (row.started ? escapeHTML(row.percent) + ' %' : 'Нет данных') + '</strong> · Сдали ' + row.passed + ' из ' +
-    row.started + '</p><p>Не завершили контроль: ' + row.unfinished + '</p></div>').join("");
+  const metrics = data.roles.map(row => '<div class="frame"><h2>' + roles[row.role] + '</h2>' +
+    (row.started ? '<p class="stats"><strong>' + escapeHTML(row.percent) + ' %</strong> · Справились с первого раза ' +
+      row.passed + ' из ' + row.started + '</p><p>Пока не закончили — ' + row.unfinished + '</p>' :
+      '<p>Пока никто не начал самостоятельные покупки.</p>') + '</div>').join("");
   const status = attempt => attempt.success == null ? "Не завершена" : attempt.success ? "Зачёт" : "Ошибка";
   const namedStage = stage => steps[stage] || "—";
   const trials = (data.attempts || []).map(x => [x.code, roles[x.role], namedStage(x.stage) + " · " + x.title, x.attemptNo, x.hintUsed ? "Да" : "Нет", status(x)]);
@@ -311,16 +328,16 @@ function report(data, example = false) {
     new Date(x.time).toLocaleString("ru-RU"), x.code, roles[x.role], namedStage(x.stage), x.choice || x.step,
     x.outcome == null ? "—" : x.outcome ? "Зачёт" : "Ошибка"
   ]);
-  app.innerHTML = '<div class="report"><div class="header-line">' + heading("Отчёт по прохождению") +
+  app.innerHTML = '<div class="report"><div class="header-line">' + heading("Как сотрудники прошли тренажёр") +
     '<button data-go="logout">Выйти</button></div>' +
-    '<p>Доля участников, сдавших оба контрольных кейса с первой попытки, среди всех начавших контроль.</p>' +
-    '<div class="metrics">' + metrics + '</div>' + Reflection.report(data) + '<section class="frame"><h2>Ошибки по кейсам</h2>' +
-    grid(["Роль","Кейс","Попытки","С ошибкой"], data.cases.filter(x => Number(x.stage) > 0).map(x =>
-      [roles[x.role],x.title,x.attempts,x.errors]), "Контрольных попыток пока нет.") + '</section>' +
-    '<section class="frame"><h2>Попытки</h2>' + grid(["Участник","Роль","Случай","Попытка","Подсказка","Результат"],trials,"Попыток пока нет.") +
-    '</section><section class="frame"><h2>Ответы участников</h2>' + grid(["Участник","Ответ"],data.surveys.map(x =>
+    '<p>Сколько сотрудников справились с обеими покупками с первого раза? В расчёт входят все, кто начал первую покупку после тренировки.</p>' +
+    '<div class="metrics">' + metrics + '</div>' + Reflection.report(data) + '<section class="frame"><h2>В каких покупках ошибаются</h2>' +
+    grid(["Роль","Покупка","Всего попыток","С ошибкой"], data.cases.filter(x => Number(x.stage) > 0).map(x =>
+      [roles[x.role],x.title,x.attempts,x.errors]), "Пока никто не начал первую самостоятельную покупку.") + '</section>' +
+    '<section class="frame"><h2>Попытки</h2>' + grid(["Код участника","Роль","Покупка","Попытка","Подсказка","Результат"],trials,"Попыток пока нет.") +
+    '</section><section class="frame"><h2>Отзывы участников</h2>' + grid(["Код участника","Отзыв"],data.surveys.map(x =>
       [x.code,x.text]),"Ответов пока нет.") + '</section>' + ('events' in data ? '<details class="frame"><summary>Журнал действий</summary>' +
-    grid(["Время","Участник","Роль","Этап","Действие","Исход"],events,"Событий пока нет.") + '</details>' : '') + '</div>';
+    grid(["Время","Код участника","Роль","Этап","Действие","Результат"],events,"Пока никто не начал тренировку.") + '</details>' : '') + '</div>';
   app.setAttribute("aria-busy","false");
 }
 
@@ -386,9 +403,9 @@ Reflection.bind({getState:()=>state, request, render, guarded});
 void guarded(async () => {
   const path = location.pathname.replace(/\/$/,"");
   if (params.get("example") === "report") {
-    const response = await fetch("./example-report.json");
-    if (!response.ok) throw new Error("Не удалось открыть пример отчёта.");
-    report(await response.json(), true);
+    const {response, payload} = await fetchJSON("./example-report.json");
+    if (!response.ok) throw new Error("Не удалось загрузить пример отчёта. Обновите страницу.");
+    report(payload, true);
   } else if (isPages && isReview) {
     if (location.hash === "#welcome" || location.hash === "#completed") markFinished(location.hash === "#completed");
     render(history.state?.checkoutArchive ? await request("state") :

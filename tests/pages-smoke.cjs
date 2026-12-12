@@ -58,13 +58,13 @@ async function cashier(browser) {
   await page.locator('[data-nav=undo]').click();
   assert.match(await page.locator('.total').innerText(), /180\s*₽/);
   await actions(page,['dec:rice','pay']);
-  await heading(page, 'Покупка оплачена верно');
+  await heading(page, 'Чек совпал с покупкой');
   await page.locator('.recall-rule summary').click();
   await page.locator('.recall-explanation').waitFor();
   await page.locator('[data-module-score="4"]').click();
   await page.locator('[data-module-score="4"][aria-pressed=true]').waitFor();
   await next(page);
-  await heading(page, 'Покупка с кофе');
+  await heading(page, 'Хлеб и кофе');
   assert.equal(await page.locator('[data-action=hint]').count(), 0);
   await actions(page, ['pay']);
   await heading(page, 'Покупатель переплатил');
@@ -72,18 +72,18 @@ async function cashier(browser) {
   await page.locator('[data-go=retry]').click();
   await actions(page, ['ask', 'escalate', 'dec:coffee', 'pay']);
   await page.reload();
-  await heading(page, 'Покупка оплачена верно');
+  await heading(page, 'Чек совпал с покупкой');
   await page.locator('.paid-details summary').click();
   assert.match(await page.locator('.total').innerText(), /394\s*₽/);
   await next(page);
   await actions(page, ['inspect', 'inc:milk', 'pay']);
-  await heading(page, 'Покупка оплачена верно');
+  await heading(page, 'Чек совпал с покупкой');
   await page.locator('.paid-details summary').click();
   assert.match(await page.locator('.total').innerText(), /180\s*₽/);
   await next(page);
-  await heading(page, 'Итог прохождения');
+  await heading(page, 'Ваш результат');
   const summary = page.locator('.summary-list li');
-  assert.match(await summary.first().innerText(), /Первая попытка — ошибка.*Попыток: 2.*Последняя — зачёт/s);
+  assert.match(await summary.first().innerText(), /Первая попытка — ошибка.*Всего попыток — 2.*Последняя — зачёт/s);
   assert.match(await summary.last().innerText(), /Первая попытка — зачёт/);
   await page.locator('.rating-option').filter({has:page.locator('input[value="10"]')}).click();
   await page.locator('[data-voice=start]').click();
@@ -99,7 +99,7 @@ async function cashier(browser) {
   await page.getByText('Ответ сохранён.', {exact: true}).waitFor();
   await page.locator('[data-go=reset]').click();
   await heading(page, 'Обучение закончено');
-  await page.getByRole('button',{name:'Выбрать роль для нового прохождения'}).click();
+  await page.getByRole('button',{name:'Начать заново'}).click();
   await heading(page, 'Выберите роль');
   await page.context().close();
   console.log('PASS mobile 360×780 — 3 cashier cases, overpayment, repeat, reload, survey, start over.');
@@ -112,10 +112,10 @@ async function administrator(browser) {
     await actions(page, ['bag', 'counter', 'row:' + product, 'qty:1', 'procedure:' + procedure]);
     if (product === 'juice') await page.reload();
     await actions(page, ['say:' + procedure]);
-    await heading(page, 'Обращение решено');
+    await heading(page, procedure === 'refund' ? 'Вы вернули переплату' : 'Покупатель забрал мыло');
     await next(page);
   }
-  await heading(page, 'Оба кейса сданы с первой попытки');
+  await heading(page, 'Вы справились с обеими покупками с первого раза');
   await page.context().close();
   console.log('PASS desktop 1440×900 — 3 administrator cases, reload, refund and delivery, first-attempt summary.');
 }
@@ -175,14 +175,14 @@ async function agentation(browser) {
 async function mobileFeedback(browser) {
   const page = await openPage(browser, true, true);
   await page.locator('[data-role=admin]').click();
-  await heading(page, 'Обращение у кассы');
+  await heading(page, 'Сколько стоил чай?');
   await page.getByRole('button', {name:'Добавить замечание'}).click();
   const note = 'QA мобильного экрана — проверить реплику покупателя.';
   await page.locator('#checkout-feedback-text').fill(note);
   await page.getByRole('button', {name:'Сохранить замечание'}).click();
   await page.locator('[data-review-send]').click();
   await checkWidth(page);
-  await verifyDraft(browser,page,note,'#admin/0/case','Обращение у кассы');
+  await verifyDraft(browser,page,note,'#admin/0/case','Сколько стоил чай?');
   await page.context().close();
   console.log('PASS mobile feedback — opens a prefilled issue draft with the exact comment and a working deep link.');
 }

@@ -127,10 +127,10 @@ def state_view(db, learner):
 
 def start(db, learner, role):
     if role not in ROLES:
-        raise RequestError(400, "Выберите роль сотрудника.")
+        raise RequestError(400, "Выберите роль — кассир или администратор.")
     if learner:
         if learner["role"] != role:
-            raise RequestError(409, "Сначала завершите текущее прохождение.")
+            raise RequestError(409, "Вы уже проходите обучение в другой роли. Вернитесь к текущему шагу.")
         return None
     token = secrets.token_urlsafe(32)
     learner_id = db.execute("""INSERT INTO learners(code,session,role,screen) VALUES (?,?,?,'case')""",
@@ -143,13 +143,13 @@ def update(db, learner, route, payload):
     if learner is None:
         raise RequestError(409, "Сначала выберите роль.")
     if "revision" in payload and payload["revision"] != learner["revision"]:
-        raise RequestError(409, "Этот экран уже изменился. Обновите его.")
+        raise RequestError(409, "Данные изменились. Обновите страницу и повторите действие.")
     screen = learner["screen"]
     current = db.execute("SELECT * FROM attempts WHERE id=?", (learner["current_attempt"],)).fetchone()
     learner_id = learner["id"]
     if route == "module-rating":
         if screen != "review":
-            raise RequestError(409, "Оценка доступна после разбора покупки.")
+            raise RequestError(409, "Оценить покупку можно на экране разбора.")
         score = payload.get("score")
         if type(score) is not int or not 1 <= score <= 5:
             raise RequestError(400, "Выберите оценку от 1 до 5.")
@@ -160,25 +160,25 @@ def update(db, learner, route, payload):
         return
     if route == "survey":
         if screen != "finish":
-            raise RequestError(409, "Опрос доступен после контрольных кейсов.")
+            raise RequestError(409, "Ответить на опрос можно после двух самостоятельных покупок.")
         answer = payload.get("text", "")
         nps = payload.get("nps")
         seconds = payload.get("voiceSeconds", 0)
         if not isinstance(answer, str) or len(answer.strip()) > 2000:
-            raise RequestError(400, "Ответ может содержать до 2 000 символов.")
+            raise RequestError(400, "Сократите ответ до 2 000 символов.")
         if nps is not None and (type(nps) is not int or not 0 <= nps <= 10):
             raise RequestError(400, "Выберите оценку от 0 до 10.")
         if type(seconds) is not int or not 0 <= seconds <= 60:
             raise RequestError(400, "Длительность демозаписи — до 60 секунд.")
         if not answer.strip() and nps is None and not seconds:
-            raise RequestError(400, "Выберите оценку или оставьте комментарий.")
+            raise RequestError(400, "Поставьте оценку, напишите отзыв или добавьте демозапись.")
         if learner["survey"] is None:
             db.execute("UPDATE learners SET survey=?, revision=revision+1 WHERE id=?", (answer.strip(), learner_id))
             db.execute("INSERT INTO course_ratings VALUES (?,?,?)", (learner_id, nps, seconds))
         return
     if route in ("retry", "next"):
         if screen != "review":
-            raise RequestError(409, "Сначала завершите текущую попытку.")
+            raise RequestError(409, "Повторить покупку или перейти дальше можно на экране разбора.")
         stage = current["stage"] + int(route == "next")
         if stage == 3:
             db.execute("UPDATE learners SET screen='finish', revision=revision+1 WHERE id=?", (learner_id,))
@@ -186,14 +186,14 @@ def update(db, learner, route, payload):
             open_attempt(db, learner_id, learner["role"], stage)
         return
     if screen != "case":
-        raise RequestError(409, "Эта попытка уже завершена.")
+        raise RequestError(409, "Вы уже закончили эту покупку.")
     state = json.loads(current["state"])
     action = payload.get("id")
     available = {item["id"]: item["label"] for item in cases.view(state)["actions"]}
     if cases.view(state)["canUndo"]:
         available["undo"] = "Отменить последнее действие"
     if not isinstance(action, str) or action not in available:
-        raise RequestError(400, "Такое действие сейчас недоступно.")
+        raise RequestError(400, "Выберите одно из действий на экране.")
     try:
         cases.act(state, action)
     except ValueError as exc:

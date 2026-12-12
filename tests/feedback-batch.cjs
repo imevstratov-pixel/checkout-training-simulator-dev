@@ -45,12 +45,12 @@ async function test(browser, desktop) {
     await page.locator("[data-review-send]").waitFor();
     if (desktop) await nativeNote(page,first);
     else await screenNote(page,first);
-    await page.getByRole("button",{name:"Отправить все правки (1)",exact:true}).waitFor();
+    await page.getByRole("button",{name:"Посмотреть правки · 1",exact:true}).waitFor();
     await page.goto(reviewUrl("#admin/1/review"));
     await page.locator("main h1").waitFor();
     await screenNote(page,second);
     await page.reload();
-    await page.getByRole("button",{name:"Отправить все правки (2)",exact:true}).click();
+    await page.getByRole("button",{name:"Посмотреть правки · 2",exact:true}).click();
     let link = batch(page).getByRole("link",{name:"Открыть черновик в GitHub"});
     const draft = new URL(await link.getAttribute("href"));
     assert.equal(draft.origin + draft.pathname, issueForm);
@@ -72,9 +72,9 @@ async function test(browser, desktop) {
     await form.waitForURL(issueForm + "*");
     await form.close();
     assert.equal(await batch(page).locator("li").count(),3);
-    await batch(page).locator("li").filter({hasText:second}).getByRole("button",{name:"Исключить из отправки"}).click();
+    await batch(page).locator("li").filter({hasText:second}).getByRole("button",{name:"Убрать из списка"}).click();
     await page.reload();
-    await page.getByRole("button",{name:"Отправить все правки (2)",exact:true}).click();
+    await page.getByRole("button",{name:"Посмотреть правки · 2",exact:true}).click();
     assert.equal(await batch(page).getByText(second,{exact:true}).count(),0);
     await batch(page).getByRole("button",{name:"Закрыть"}).click();
     const long = "Очень подробное замечание. ".repeat(110);

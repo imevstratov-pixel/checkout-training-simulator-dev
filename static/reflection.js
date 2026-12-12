@@ -5,36 +5,36 @@
   const practice = {
     cashier: [
       {
-        question:"Очередь ждёт. В строке риса стоит «2». Что проверить до оплаты?",
-        answer:"Сколько пачек у покупателя",
-        why:"Сканер может дважды считать одну пачку. Сверьте пачки со строкой сейчас — не придётся разбирать оплаченный чек."
+        question:"Покупатель уже достал карту. В чеке две пачки риса. Что сверите до оплаты?",
+        answer:"Сколько пачек риса на ленте.",
+        why:"Если пачка одна, нажмите «−» один раз. Чек сойдётся до оплаты, и возврат не понадобится."
       },
       {
-        question:"У следующего покупателя в чеке два кофе. Сразу убрать один?",
-        answer:"Сначала пересчитать пачки",
-        why:"Две пачки по одной цене — обычная покупка. Пересчитайте их и поправьте только лишнее. Тогда не придётся заново искать удалённую строку."
+        question:"У следующего покупателя в чеке опять две пачки кофе. Оставите обе?",
+        answer:"Сначала пересчитайте пачки на ленте.",
+        why:"Если покупатель берёт обе, оставьте количество как есть. Если одну, уберите лишнюю штуку. Строка с кофе останется в чеке."
       },
       {
-        question:"Бутылка прошла мимо сканера со звуком. Как понять, что её можно отдать?",
-        answer:"Увидеть бутылку в чеке и сверить количество",
-        why:"Если строки нет, проведите товар ещё раз и проверьте количество. Тогда не придётся искать бутылку в уже собранном пакете."
+        question:"Сканер пикнул. Как проверить молоко, пока покупатель не убрал бутылку в пакет?",
+        answer:"Найдите молоко в чеке и сверьте количество бутылок.",
+        why:"Если строки нет, отсканируйте бутылку и посмотрите, появилась ли она на экране."
       }
     ],
     admin: [
       {
-        question:"После оплаты вас зовут из-за суммы. С какого вопроса начать?",
-        answer:"Попросите показать товар и строку в чеке",
-        why:"Найдите один и тот же товар в покупке и в чеке. Затем разбирайте конкретное количество — спор о всей сумме обычно уже не нужен."
+        question:"«Кажется, за чай вышло дороговато». Покупка уже оплачена. С чего начнёте?",
+        answer:"Найдите чай в чеке.",
+        why:"Пересчитайте пачки в пакете и на прилавке. Сравните количество со строкой чая — весь чек перебирать не придётся."
       },
       {
-        question:"Кассу ждёт очередь. Одну бутылку пробили дважды. Как объяснить возврат одной фразой?",
-        answer:"«Вернём сумму за одну лишнюю бутылку»",
-        why:"Назовите лишний товар и что с ним сделаете. Так вам не придётся проговаривать весь чек с начала, пока очередь ждёт."
+        question:"В чеке две бутылки сока по 110 ₽. Покупатель взял одну. Как объясните возврат?",
+        answer:"«Вы взяли одну бутылку сока, а в чеке две. Вернём вам 110 ₽».",
+        why:"Назовите товар и сумму возврата. Так не придётся разбирать весь чек, пока очередь ждёт."
       },
       {
-        question:"В пакете не хватает товара. Прежде чем открывать возврат, куда посмотреть?",
-        answer:"На прилавок и в оплаченный чек",
-        why:"Если оплаченный товар остался у кассы, его можно просто передать. На один возврат и одно повторное списание меньше."
+        question:"Мыло есть в оплаченном чеке, а в пакете его нет. Что проверите?",
+        answer:"Посмотрите, осталось ли мыло на прилавке.",
+        why:"Если оно там, передайте его покупателю. Деньги за мыло уже списаны."
       }
     ]
   };
@@ -46,34 +46,35 @@
   function recall(s) {
     const q = questionFor(s);
     return '<section class="frame learn-recall"><h2>Если такое повторится</h2><p>' + q.question +
-      '</p><p class="meta">Сначала ответьте себе, как на смене.</p><details class="recall-rule"' +
+      '</p><p class="meta">Сначала ответьте про себя.</p><details class="recall-rule"' +
       (revealed.has(answerKey(s)) ? ' open' : '') + '><summary>Сверить свой ответ</summary><p class="recall-explanation">' +
-      '<strong>' + q.answer + '.</strong> ' + q.why + '</p></details></section>';
+      '<strong>' + q.answer + '</strong> ' + q.why + '</p></details></section>';
   }
   function moduleSurvey(s) {
     const current = s.moduleRatings?.[s.stage];
-    return '<section class="frame module-feedback"><h2>Как вам этот случай?</h2><p>Оценка по желанию.</p>' +
-      '<div class="module-scale" role="group" aria-label="Насколько вы довольны этим случаем? От 1 до 5">' +
+    return '<section class="frame module-feedback"><h2>Как вам это задание?</h2><p>Можно пропустить.</p>' +
+      '<div class="module-scale" role="group" aria-label="Оцените задание от 1 до 5">' +
       [1,2,3,4,5].map(i => '<button type="button" data-module-score="' + i + '" aria-label="Оценка ' + i +
         ' из 5" aria-pressed="' + (i === current) + '">' + i + '</button>').join('') +
-      '</div><div class="scale-ends"><span>Совсем не доволен</span><span>Полностью доволен</span></div>' +
-      '<p class="survey-status" aria-live="polite">' + (current ? 'Ваша оценка сохранена: ' + current + ' из 5.' : '') + '</p></section>';
+      '</div><div class="scale-ends"><span>Совсем не понравилось</span><span>Очень понравилось</span></div>' +
+      '<p class="survey-status" aria-live="polite">' + (current ? 'Сохранили вашу оценку — ' + current + ' из 5.' : '') + '</p></section>';
   }
 
   const clock = seconds => Math.floor(seconds/60) + ':' + String(seconds % 60).padStart(2,'0');
+  const voiceStart = '<button data-voice="start" type="button">Попробовать голосовой отзыв</button>' +
+    '<p class="meta">Таймер работает до минуты. Микрофон выключен.</p>';
   function finalSurvey(s) {
     if (s.surveySent) return '<p role="status">Ответ сохранён.</p>';
-    return '<form id="course-feedback" class="frame course-feedback"><h2>Пара вопросов после тренажёра</h2>' +
-      '<p>Можно ответить на любой вопрос или сразу закончить обучение.</p>' +
-      '<fieldset><legend>Посоветовали бы вы тренажёр новому коллеге на такой же кассе?</legend>' +
+    return '<form id="course-feedback" class="frame course-feedback"><h2>Как вам тренажёр?</h2>' +
+      '<p>Можно пропустить любой вопрос.</p>' +
+      '<fieldset><legend>Посоветовали бы вы этот тренажёр новому коллеге?</legend>' +
       '<div class="course-scale">' + Array.from({length:11}, (_,i) =>
         '<label class="rating-option"><input class="sr" type="radio" name="nps" value="' + i +
         '"><span>' + i + '</span></label>').join('') +
       '</div><div class="scale-ends"><span>0 — точно нет</span><span>10 — точно да</span></div></fieldset>' +
-      '<label for="reflection">Вспомните последний раз, когда чек не сошёлся. Что вы проверили первым?</label>' +
+      '<label for="reflection">Вспомните смену, когда у вас в последний раз не сошёлся чек. Что вы проверили первым делом?</label>' +
       '<textarea id="reflection" name="text" maxlength="2000" rows="2" placeholder="Можно в двух словах"></textarea>' +
-      '<div class="voice-demo" data-voice-seconds="0"><button data-voice="start" type="button">Записать голосом · демо</button>' +
-      '<p class="meta">Микрофон выключен. Здесь можно попробовать кнопку и таймер.</p></div>' +
+      '<div class="voice-demo" data-voice-seconds="0">' + voiceStart + '</div>' +
       '<p role="status" class="survey-status" data-survey-message></p><button class="strong" data-go="survey" type="submit">Отправить отзыв</button></form>';
   }
 
@@ -83,16 +84,16 @@
     const nps = metrics.nps;
     const csiRows = names.map((name, stage) => {
       const row = metrics.csi.find(x => x.stage === stage);
-      return '<li>' + name + ' — ' + (row ? '<strong>' + row.score + '</strong> из 100 · ответов ' + row.count : 'пока без оценок') + '</li>';
+      return '<li>' + name + ' — ' + (row ? '<strong>' + row.score.toLocaleString('ru-RU') + '</strong> из 100. Оценок — ' + row.count : 'пока без оценок') + '</li>';
     });
     const voices = (data.surveys || []).filter(r => r.voiceSeconds).map(r =>
-      '<li>' + String(r.code).replace(/[^а-яА-ЯёЁa-zA-Z0-9-]/g, '') + ' — демозапись ' + clock(r.voiceSeconds) + '</li>');
-    return '<section class="frame feedback-report"><h2>Оценки участников</h2><h3>Готовность рекомендовать · NPS</h3>' +
-      '<p>' + (nps.count ? '<strong>' + nps.score + '</strong> · ответов ' + nps.count : 'Пока без оценок.') +
-      '</p><p class="meta">Доля поставивших 9–10 минус доля поставивших 0–6, в процентных пунктах. Диапазон от −100 до 100.</p>' +
-      '<h3>Удовлетворённость модулем · CSI</h3><ul>' + csiRows.join('') +
-      '</ul><p class="meta">Проектный индекс от 0 до 100: (средняя оценка модуля − 1) × 25. В каждом модуле одна действующая оценка от участника. Пропуски исключены.</p>' +
-      (voices.length ? '<h3>Попробовали голосовой ответ</h3><ul>' + voices.join('') + '</ul><p class="meta">В деморежиме сохраняется только длительность.</p>' : '') + '</section>';
+      '<li>' + String(r.code).replace(/[^а-яА-ЯёЁa-zA-Z0-9-]/g, '') + ' — ' + clock(r.voiceSeconds) + '</li>');
+    return '<section class="frame feedback-report"><h2>Как участники оценили тренажёр</h2><h3>NPS — готовность рекомендовать тренажёр</h3>' +
+      '<p>' + (nps.count ? '<strong>' + nps.score.toLocaleString('ru-RU') + '</strong>. Оценок — ' + nps.count : 'Пока без оценок.') +
+      '</p><p class="meta">Из доли оценок 9–10 вычитаем долю оценок 0–6. Обе доли считаем в процентах от всех оценок. Шкала — от −100 до 100.</p>' +
+      '<h3>CSI — насколько участники довольны каждым заданием</h3><ul>' + csiRows.join('') +
+      '</ul><p class="meta">По каждому заданию берём последнюю оценку участника. Из средней оценки вычитаем 1 и умножаем разницу на 25.</p>' +
+      (voices.length ? '<h3>Кто попробовал голосовой отзыв</h3><ul>' + voices.join('') + '</ul><p class="meta">Время указано в минутах и секундах. Сохраняется только длительность.</p>' : '') + '</section>';
   }
 
   function voiceDemo(box, command) {
@@ -101,8 +102,8 @@
       box.dataset.voiceSeconds = String(seconds);
       delete box.dataset.voiceStarted;
       box.innerHTML = seconds
-        ? '<p>Демозапись · ' + clock(seconds) + '</p><button data-voice="remove" type="button">Удалить демозапись</button>'
-        : '<button data-voice="start" type="button">Записать голосом · демо</button><p class="meta">Микрофон выключен. Здесь можно попробовать кнопку и таймер.</p>';
+        ? '<p>Пробная запись — ' + clock(seconds) + '</p><button data-voice="remove" type="button">Удалить пробную запись</button>'
+        : voiceStart;
       if (inside) box.querySelector("button")?.focus({preventScroll:true});
     }
     function elapsed() {
@@ -112,7 +113,7 @@
     else if (command === 'cancel' || command === 'remove') idle(0);
     else if (command === 'start') {
       box.dataset.voiceStarted = Date.now();
-      box.innerHTML = '<div>Демозапись <output>0:00</output> / 1:00</div><div class="actions">' +
+      box.innerHTML = '<div>Пробная запись <output>0:00</output> / 1:00</div><div class="actions">' +
         '<button data-voice="stop" type="button">Остановить</button><button data-voice="cancel" type="button">Отменить запись</button></div>';
       box.querySelector("[data-voice=stop]").focus({preventScroll:true});
       const start = box.dataset.voiceStarted;
@@ -157,12 +158,12 @@
       const box = form.querySelector('.voice-demo');
       const message = form.querySelector('[data-survey-message]');
       if (box.dataset.voiceStarted) {
-        message.textContent = 'Сначала остановите демозапись.';
+        message.textContent = 'Сначала остановите пробную запись.';
         return;
       }
       const voiceSeconds = Number(box.dataset.voiceSeconds);
       if (nps === null && !text && !voiceSeconds) {
-        message.textContent = 'Чтобы отправить отзыв, выберите оценку или добавьте комментарий.';
+        message.textContent = 'Выберите оценку, напишите ответ или добавьте пробную запись.';
         return;
       }
       void guarded(async () => {

@@ -130,19 +130,19 @@
     if (cursor === -1) {
       const undo = live.screen === "case" && live.case?.canUndo;
       nav.append(button(undo ? "undo" : "back", undo ? "Отменить действие" : "Предыдущий экран",
-        undo ? "Отменить последнее действие в этом чеке" : "Посмотреть предыдущий экран"));
+        undo ? "Отменить последний шаг в этой покупке" : "Посмотреть предыдущий экран"));
       if (undo) nav.append(button("previous", "Предыдущий экран"));
     } else {
       for (const control of app.querySelectorAll("button,input,textarea,select")) control.disabled = true;
       const info = document.createElement("p");
       info.className = "step-navigation-note";
-      info.textContent = "Просмотр пройденного шага. Ваш результат сохранён.";
+      info.textContent = "Вы смотрите пройденный шаг. Чтобы продолжить, вернитесь к текущему.";
       nav.append(info);
       if (cursor > 0) nav.append(button("back", "Предыдущий экран"));
       if (cursor < archive.length - 2) nav.append(button("forward", "Следующий экран"));
       nav.append(button("resume", "Вернуться к текущему шагу"));
       if (archive[cursor].screen === "welcome") {
-        nav.append(button("restart", "Снова выбрать роль"));
+        nav.append(button("restart", "Начать заново с выбора роли"));
       }
     }
     nav.addEventListener("click", event => {

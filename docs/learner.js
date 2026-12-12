@@ -68,7 +68,7 @@
     function add(id, label, group) { result.push({id, label, group}); }
     const cashier = s.role === "cashier";
     const inspect = cashier
-      ? [["inspect", "Осмотреть товары"], ["ask", "Уточнить количество у покупателя"]]
+      ? [["inspect", "Пересчитать товары"], ["ask", "Уточнить количество у покупателя"]]
       : [["bag", "Проверить пакет"], ["counter", "Осмотреть прилавок"]];
     for (const [id,label] of inspect) {
       if (!s.seen.includes(id)) add(id, label, "Сверка покупки");
@@ -76,8 +76,8 @@
     if (cashier) {
       for (const [id, quantity] of Object.entries(s.counts)) {
         if (quantity || s.seen.length) add("row:" + id, titleOf(id) + (quantity ? "" : " · сканировать"), "Выбрать товар");
-        if (quantity) add("dec:" + id, "Убрать одну штуку · " + titleOf(id), "Количество");
-        if (quantity < 99 && (quantity || s.seen.length || s.selected === id)) add("inc:" + id, "Добавить одну штуку · " + titleOf(id), "Количество");
+        if (quantity) add("dec:" + id, "Убрать 1 шт. · " + titleOf(id), "Количество");
+        if (quantity < 99 && (quantity || s.seen.length || s.selected === id)) add("inc:" + id, "Добавить 1 шт. · " + titleOf(id), "Количество");
       }
       if (s.selected) {
         const quantity = s.counts[s.selected];
@@ -85,7 +85,7 @@
         if (quantity > 0) add("minus", "Убрать 1 шт.", group);
         if (quantity < 99) add("plus", "Добавить 1 шт.", group);
       }
-      if (!s.called) add("escalate", "Пригласить администратора", "На кассе");
+      if (!s.called) add("escalate", "Позвать администратора", "На кассе");
       add("pay", "Принять оплату", "На кассе");
     } else if (!s.selected) {
       for (const id of Object.keys(s.counts)) add("row:" + id, titleOf(id), "Выбрать строку чека");
@@ -93,13 +93,13 @@
       if (!s.qty) {
         for (let n = 1; n <= s.counts[s.selected]; n++) add("qty:" + n, n + " шт.", "Указать количество");
       } else if (!s.procedure) {
-        for (const [id, label] of Object.entries(cases.procedures)) add("procedure:" + id, label, "Решение по оплаченному чеку");
+        for (const [id, label] of Object.entries(cases.procedures)) add("procedure:" + id, label, "Что сделаете на кассе?");
       } else {
-        for (const [id, label] of Object.entries(cases.replies)) add("say:" + id, label, "Ответить покупателю и завершить");
+        for (const [id, label] of Object.entries(cases.replies)) add("say:" + id, label, "Что скажете покупателю?");
       }
-      add("reselect", "Изменить выбор", "Строка чека");
+      add("reselect", "Выбрать другой товар", "Строка чека");
     }
-    if (s.stage === 0) add("hint", "Взять подсказку", "Тренировка");
+    if (s.stage === 0) add("hint", "Посмотреть подсказку", "Тренировка");
     return result;
   }
 
@@ -122,37 +122,45 @@
     const charged = total(s.counts);
     const expected = total(basket);
     const excess = charged - expected;
-    const products = record.evidence.inspect.fact.text;
     let title, text;
     if (excess > 0) {
       title = "Покупатель переплатил";
-      text = `Списано ${charged} ₽ вместо ${expected} ₽. Переплата — ${excess} ₽.`;
+      text = `Покупатель заплатил ${charged} ₽. Покупка стоила ${expected} ₽. Переплата — ${excess} ₽.`;
     } else if (excess < 0) {
-      title = "Часть покупки не оплачена";
-      text = `Списано ${charged} ₽ из ${expected} ₽. Не учтено ${-excess} ₽.`;
+      title = "Часть покупки не попала в чек";
+      text = `Чек на ${charged} ₽. Покупка стоила ${expected} ₽. Осталось оплатить ${-excess} ₽.`;
     } else if (!matchesBasket(s.counts, basket)) {
-      title = "Позиции чека расходятся с покупкой";
-      text = `Сумма — ${expected} ₽, но состав чека отличается.`;
+      title = "Сумма совпала, товары в чеке отличаются";
+      text = `Итого ${expected} ₽. Проверьте каждую строку чека.`;
     } else if (!s.seen.length) {
-      title = "Количество осталось без сверки";
-      text = `Списано верно — ${charged} ₽. Перед оплатой сверьте чек с покупкой.`;
+      return {success:false, title:"Сумма совпала без проверки",
+        text:`Покупатель заплатил ${charged} ₽. Перед оплатой пересчитайте товары или уточните количество у покупателя.`};
     } else {
-      return {success:true, title:"Покупка оплачена верно",
-        text:`${products} Покупатель заплатил ${charged} ₽. В чеке все товары, количество совпало.`};
+      return {success:true, title:"Чек совпал с покупкой",
+        text:`Вы сверили товары до оплаты. Покупатель заплатил ровно ${charged} ₽.`};
     }
-    return {success:false, title, text:text + " В покупке: " + products};
+    const items = new Set([...Object.keys(s.counts), ...Object.keys(basket)]);
+    const differences = [];
+    for (const id of items) {
+      const inReceipt = s.counts[id] || 0;
+      const onCounter = basket[id] || 0;
+      if (inReceipt !== onCounter) {
+        differences.push(`«${titleOf(id)}» — по чеку ${inReceipt} шт., на прилавке ${onCounter} шт.`);
+      }
+    }
+    return {success:false, title, text:[text, ...differences].join(" ")};
   }
 
   function act(s, id) {
     if (id === "undo") {
-      if (s.outcome || !s._undo?.length) fail(400, "На этом экране нечего отменить.");
+      if (s.outcome || !s._undo?.length) fail(400, "В этой покупке пока нечего отменять.");
       const usedHint = s.hintUsed;
       Object.assign(s, s._undo.pop());
       s.hintUsed ||= usedHint;
       return;
     }
     const record = cases[s.role][s.stage];
-    if (!actionsFor(s).some(action => action.id === id)) fail(400, "Такое действие сейчас недоступно.");
+    if (!actionsFor(s).some(action => action.id === id)) fail(400, "Выберите одно из действий на экране.");
     const [verb, value] = id.split(":");
     if (verb === "pay" || verb === "say") {
       delete s._undo;
@@ -178,7 +186,7 @@
         break;
       case "row":
         s.selected = value;
-        s.note = `Выбран товар «${titleOf(value)}». В чеке ${s.counts[value]} шт.`;
+        s.note = `Вы выбрали строку «${titleOf(value)}». В чеке ${s.counts[value]} шт.`;
         break;
       case "plus":
       case "minus":
@@ -190,7 +198,7 @@
         break;
       case "escalate":
         s.called = true;
-        s.note = "Администратор подошёл для подтверждения. Укажите товар и нужное изменение количества.";
+        s.note = "Администратор у кассы. Измените количество кнопками «−» и «+».";
         break;
       case "pay":
         s.outcome = payment(s, record);
@@ -200,11 +208,11 @@
         break;
       case "qty":
         s.qty = Number(value);
-        s.note = `К рассмотрению: ${titleOf(s.selected)}, ${value} шт.`;
+        s.note = `Вы выбрали ${value} шт. по строке «${titleOf(s.selected)}».`;
         break;
       case "procedure":
         s.procedure = value;
-        s.note = `${titleOf(s.selected)}, ${s.qty} шт. Выбрано: ${cases.procedures[value].toLowerCase()}.`;
+        s.note = `Вы решили ${cases.procedures[value].toLowerCase()}. Строка «${titleOf(s.selected)}», ${s.qty} шт.`;
         break;
       case "say": {
         const key = [s.selected, s.qty, s.procedure, Number(checked), value].join("/");
@@ -328,38 +336,38 @@
     if (path === "history") return historyView(session);
     if (path === "reset") { save(null); return stateView(null); }
     if (path === "start") {
-      if (!roles.includes(data.role)) fail(400, "Выберите роль сотрудника.");
+      if (!roles.includes(data.role)) fail(400, "Выберите роль — кассир или администратор.");
       if (session) {
-        if (session.role !== data.role) fail(409, "Сначала завершите текущее прохождение.");
+        if (session.role !== data.role) fail(409, "Вы уже проходите обучение в другой роли. Вернитесь к текущему шагу.");
         return stateView(session);
       }
       session = newSession(data.role);
       opened(session, 0);
     } else {
       if (!session) fail(409, "Сначала выберите роль.");
-      if (data.revision !== undefined && data.revision !== session.revision) fail(409, "Этот экран уже изменился. Обновите его.");
+      if (data.revision !== undefined && data.revision !== session.revision) fail(409, "Данные изменились. Обновите страницу и повторите действие.");
       if (path === "next" || path === "retry") {
-        if (session.screen !== "review") fail(409, "Сначала завершите текущую попытку.");
+        if (session.screen !== "review") fail(409, "Повторить покупку или перейти дальше можно на экране разбора.");
         const stage = session.stage + Number(path === "next");
         if (stage === 3) session.screen = "finish";
         else opened(session, stage);
       } else if (path === "action") {
-        if (session.screen !== "case") fail(409, "Эта попытка уже завершена.");
+        if (session.screen !== "case") fail(409, "Вы уже закончили эту покупку.");
         takeAction(session, data.id);
       } else if (path === "module-rating") {
-        if (session.screen !== "review") fail(409, "Оценка доступна после разбора покупки.");
+        if (session.screen !== "review") fail(409, "Оценить покупку можно на экране разбора.");
         if (!Number.isInteger(data.score) || data.score < 1 || data.score > 5) fail(400, "Выберите оценку от 1 до 5.");
         session.moduleRatings = {...session.moduleRatings, [session.stage]:data.score};
         retainFeedback(session);
       } else if (path === "survey") {
-        if (session.screen !== "finish") fail(409, "Опрос доступен после контрольных кейсов.");
+        if (session.screen !== "finish") fail(409, "Ответить на опрос можно после двух самостоятельных покупок.");
         const text = data.text === undefined ? "" : data.text;
         const nps = data.nps ?? null;
         const seconds = data.voiceSeconds === undefined ? 0 : data.voiceSeconds;
-        if (typeof text !== "string" || text.trim().length > 2000) fail(400, "Ответ может содержать до 2 000 символов.");
+        if (typeof text !== "string" || text.trim().length > 2000) fail(400, "Сократите ответ до 2 000 символов.");
         if (nps !== null && (!Number.isInteger(nps) || nps < 0 || nps > 10)) fail(400, "Выберите оценку от 0 до 10.");
         if (!Number.isInteger(seconds) || seconds < 0 || seconds > 60) fail(400, "Длительность демозаписи — до 60 секунд.");
-        if (!text.trim() && nps === null && !seconds) fail(400, "Выберите оценку или оставьте комментарий.");
+        if (!text.trim() && nps === null && !seconds) fail(400, "Поставьте оценку, напишите отзыв или добавьте демозапись.");
         if (session.survey !== null) return stateView(session);
         session.survey = text.trim();
         session.finalFeedback = {nps, voiceSeconds:seconds};
