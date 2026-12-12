@@ -10,7 +10,7 @@
   try { quiet = localStorage.getItem("checkout:silent") === "yes"; } catch { /* Optional preference. */ }
 
   function soundButton() {
-    const label = quiet ? "Включить звук сканера" : "Выключить звук сканера";
+    const label = quiet ? "Включить звук" : "Выключить звук";
     return '<button class="sound-key" data-sound aria-label="' + label + '" title="' + label + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/>' +
       (quiet ? '<path d="m16 9 6 6m-6 0 6-6"/>' : '<path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>') + '</svg></button>';
@@ -36,6 +36,13 @@
     oscillator.connect(volume).connect(audio.destination);
     oscillator.start(at);
     oscillator.stop(at + .11);
+  }
+
+  function play(name) {
+    if (quiet) return;
+    prepareAudio();
+    const notes = {scan:[1180],coin:[790,1055],error:[310,245],success:[523,659,784],level:[523,659,784,1047],step:[620]};
+    (notes[name] || []).forEach((frequency,i) => beep(frequency, i * .092));
   }
 
   function picture(id) {
@@ -278,9 +285,8 @@
     const delay = card && !matchMedia("(prefers-reduced-motion: reduce)").matches
       ? new Promise(resolve => setTimeout(resolve,300)) : Promise.resolve();
     const [updated] = await Promise.all([posted,delay]);
-    if (card) { beep(920); beep(1380,.105); }
-    else if (updated.case.scanResult?.status === "miss") beep(235);
-    else {
+    if (!card && updated.case.scanResult?.status === "miss") beep(235);
+    else if (!card) {
       beep(1180);
       if (updated.case.scanResult?.added === 2) beep(1180,.125);
     }
@@ -294,5 +300,7 @@
     if (s !== payment) payment = null;
   }
 
-  window.register = {workspace, soundButton, bind, handle, commit, sync, isPaying:s => payment === s};
+  window.register = {workspace, soundButton, bind, handle, commit, sync, play, prepareAudio, fly,
+    isQuiet:()=>quiet, toggle:()=>{quiet=!quiet;try {localStorage.setItem("checkout:silent",quiet?"yes":"no")} catch {} play("step")},
+    isPaying:s => payment === s};
 })();

@@ -92,6 +92,9 @@ async function enter(browser, role) {
   const page = await newPage(browser);
   await page.goto(base);
   await checkWidth(page);
+  await capture(page, 'login');
+  await register.enterDemo(page);
+  await checkWidth(page);
   await capture(page, 'welcome');
   const state = await submit(page, '/api/start', () => page.locator('[data-role="' + role + '"]').click());
   assert.equal(state.stage, 0);
@@ -214,6 +217,34 @@ async function negativeFlow(browser) {
   return {page, code};
 }
 
+async function practiceFlow(browser) {
+  const page = await newPage(browser);
+  const posts = [];
+  page.on('request', request => {
+    if (request.url() === base + '/api/practice') posts.push(request.postDataJSON());
+  });
+  await page.goto(base);
+  await register.enterDemo(page);
+  await page.locator('[data-mission=clean]').tap();
+  for (const correct of [false, true]) {
+    if (correct) await page.locator('[data-shift-retry]').tap();
+    else await page.locator('[data-shift-hint]').tap();
+    for (let i=0; i<3; i++) await page.locator('[data-shift-next]').tap();
+    if (!correct) await page.locator('[data-shift-adjust]').filter({hasText:'+'}).first().tap();
+    await page.locator('[data-shift-pay]').tap();
+    const result = await submit(page, '/api/practice', () => page.locator('[data-shift-card]').tap());
+    assert.deepEqual(result, {ok:true});
+    await page.locator(correct ? '[data-shift-result=success]' : '[data-shift-result=error]').waitFor();
+  }
+  assert.equal(posts.length, 2);
+  assert.ok(posts[0].attemptId && posts[1].attemptId && posts[0].attemptId !== posts[1].attemptId);
+  assert.deepEqual(posts.map(({attemptId,...rest}) => rest), [
+    {id:'clean', success:false, hintUsed:true},
+    {id:'clean', success:true, hintUsed:false}
+  ]);
+  await page.context().close();
+}
+
 async function checkInterruptedAdmin(browser, staffPage) {
   const {page, code} = await enter(browser, 'admin');
   checkReview(await actions(page, adminTraining), true);
@@ -249,6 +280,7 @@ async function reportAs(browser, name, password) {
 }
 
 function checkReports(report, learner, manager, negative) {
+  assert.deepEqual(report.practice, [{mission:'clean', attempts:2, correct:1, hints:1}]);
   const role = name => report.roles.find(row => row.role === name);
   assert.deepEqual([role('cashier').started, role('cashier').passed, role('cashier').percent], [2,1,50]);
   assert.deepEqual([role('admin').started, role('admin').passed, role('admin').percent], [1,1,100]);
@@ -272,6 +304,7 @@ async function main() {
     const learner = await cashierFlow(browser);
     const manager = await adminFlow(browser);
     const negative = await negativeFlow(browser);
+    await practiceFlow(browser);
     const secrets = JSON.parse(await fs.readFile(path.join(directory, 'access.txt'), 'utf8'));
     const author = await reportAs(browser, 'author', secrets.author);
     const customer = await reportAs(browser, 'customer', secrets.customer);
@@ -288,6 +321,7 @@ async function main() {
     console.log('PASS 1 — 360px cashier: training, duplicate, refresh, missing milk and two yogurts, survey, one persisted result.');
     console.log('PASS 2 — 360px store administrator: two decisions after payment; author and customer read identical records; learner gets HTTP 403 (page and API).');
     console.log('PASS negative — overcharge, retry recorded separately; first result still failed. Cashier metric 1/2.');
+    console.log('PASS practice — two anonymous attempts, one hint and one success. Both staff reports match, assessed totals unchanged.');
     console.log('PASS interruption — unfinished admin control survives reload; wrong explanation fails the case; starting and leaving the next case counts as unfinished.');
   } finally {
     if (browser) await browser.close();

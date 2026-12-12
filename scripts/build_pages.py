@@ -65,7 +65,8 @@ def build():
     dest.mkdir(exist_ok=True)
     for name in ("app.js", "styles.css", "dashboard.js", "fluid-ui.js", "fluid-ui.css", "fluid-licenses.txt", "agentation.js", "navigation.js", "reflection.css",
                  "reflection.js", "cashier-scene.webp", "admin-scene.webp", "register.js", "register.css",
-                 "onest-cyrillic.woff2", "onest-latin.woff2", "onest-license.txt", "goods.webp", "customers.webp"):
+                 "onest-cyrillic.woff2", "onest-latin.woff2", "onest-license.txt", "goods.webp", "customers.webp",
+                 "dashboard.css", "student.css", "student.js", "shift.css", "shift.js", "welcome.webp"):
         shutil.copyfile(ROOT / "static" / name, dest / name)
     shutil.copyfile(ROOT / "pages" / "learner.js", dest / "learner.js")
     with (dest / "cases-data.js").open("wb") as target:

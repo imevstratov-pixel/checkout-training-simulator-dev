@@ -2,7 +2,7 @@
 // node tests/navigation.cjs http://127.0.0.1:8765/ http://127.0.0.1:8781/
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
-const {prepareAction} = require("./register.cjs");
+const {enterDemo, prepareAction} = require("./register.cjs");
 
 async function check(browser, url) {
   const desktop = await browser.newContext({viewport:{width:360,height:780}});
@@ -17,6 +17,7 @@ async function check(browser, url) {
   const heading = title => page.getByRole("heading",{name:title,exact:true}).first().waitFor();
   const ready = () => page.waitForFunction(() => document.getElementById("app").getAttribute("aria-busy") === "false");
   await page.goto(url);
+  await enterDemo(page);
   await page.locator('[data-role="cashier"]').first().click();
   await heading("Покупатель спешит");
   await nav("back");
@@ -114,6 +115,19 @@ async function check(browser, url) {
     await changeFragment('#completed','Обучение закончено');
     await changeFragment('#welcome','Выберите роль');
     assert.ok(await page.locator('[data-role=cashier]').isVisible());
+    await changeFragment('#login','Вход в тренажёр');
+    await changeFragment('#tour','Первый товар');
+    await changeFragment('#tour/levels','Здесь можно ошибаться');
+    await changeFragment('#practice/cash','Сдача наличными');
+    await changeFragment('#practice/refusal','Покупатель передумал');
+    await changeFragment('#admin/1/case','Сколько стоят сок и печенье?');
+    await changeFragment('#welcome','Выберите роль');
+    await page.locator('[data-mission=clean]').click();
+    await heading('Две одинаковые упаковки');
+    await page.locator('[data-shift-exit]').click();
+    await heading('Выберите роль');
+    await page.goBack();
+    await heading('Сколько стоят сок и печенье?');
   }
   assert.deepEqual(errors,[]);
   await desktop.close();

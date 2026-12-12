@@ -20,6 +20,8 @@ async function main() {
     await page.goto(base.href);
     const isPages = await page.locator('html').evaluate(el => el.hasAttribute('data-pages'));
     if (!isPages) {
+      await page.goto(new URL('.', base).href);
+      await register.enterDemo(page);
       await page.locator('[data-role=cashier]').click();
       await payFor(page, 'rice');
     }

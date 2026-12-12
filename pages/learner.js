@@ -4,7 +4,8 @@
   const cases = window.checkoutCases;
   const reviewMode = new URL(document.baseURI).searchParams.get("review") === "1";
   const sessionKind = reviewMode ? "review" : "learner";
-  const storageKey = "checkout-demo:" + sessionKind + ":v1:" + new URL(".", document.baseURI).pathname;
+  const storageKey = () => "checkout-demo:" + sessionKind + ":v1:" + new URL(".", document.baseURI).pathname +
+    (reviewMode ? "" : window.Student?.suffix() || "");
   const roles = ["cashier", "admin"];
   let memory = null;
   let storageAvailable = true;
@@ -16,7 +17,7 @@
   function load() {
     if (!storageAvailable) return memory;
     try {
-      const value = localStorage.getItem(storageKey);
+      const value = localStorage.getItem(storageKey());
       memory = value ? JSON.parse(value) : null;
       if (memory && (!roles.includes(memory.role) || !cases[memory.role][memory.stage] || !memory.current || !Array.isArray(memory.summary))) {
         memory = null;
@@ -31,8 +32,8 @@
     memory = session;
     if (!storageAvailable) return;
     try {
-      if (session) localStorage.setItem(storageKey, JSON.stringify(session));
-      else localStorage.removeItem(storageKey);
+      if (session) localStorage.setItem(storageKey(), JSON.stringify(session));
+      else localStorage.removeItem(storageKey());
     } catch {
       // Browsers that disable storage can still complete the current session.
       storageAvailable = false;
@@ -44,7 +45,7 @@
     // independently, without storing the attempt history alongside them.
     if (!storageAvailable) return;
     try {
-      localStorage.setItem(storageKey + ":answers:" + session.participantCode, JSON.stringify({
+      localStorage.setItem(storageKey() + ":answers:" + session.participantCode, JSON.stringify({
         role:session.role, modules:session.moduleRatings || {},
         nps:session.finalFeedback?.nps ?? null, text:session.survey || "",
         simulatedVoiceSeconds:session.finalFeedback?.voiceSeconds || 0

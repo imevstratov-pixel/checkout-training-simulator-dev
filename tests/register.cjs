@@ -5,6 +5,13 @@ const coffeeScans = ['scan:bread', 'scan:coffee', 'scan:coffee'];
 const coffee = [...coffeeScans, 'dec:coffee'];
 const dairy = ['scan:yogurt', 'scan:yogurt', 'scan:milk', 'scan:milk'];
 
+async function enterDemo(page) {
+  await page.getByRole('heading', {name:'Вход в тренажёр', exact:true}).waitFor();
+  await page.locator('[data-demo]').click();
+  await page.locator('[data-tour-skip]').click();
+  await page.getByRole('heading', {name:'Выберите роль', exact:true}).waitFor();
+}
+
 // Use the same on-screen controls on Pages and on the local server.
 // Only the card touch commits a payment, so server tests wait for its response.
 async function prepareAction(page, id) {
@@ -22,4 +29,4 @@ async function prepareAction(page, id) {
   return card;
 }
 
-module.exports = {rice, coffee, coffeeScans, dairy, prepareAction};
+module.exports = {rice, coffee, coffeeScans, dairy, enterDemo, prepareAction};

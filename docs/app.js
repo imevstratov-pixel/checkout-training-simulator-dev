@@ -19,12 +19,13 @@ let hint = null;
 
 async function request(path, data) {
   if (isPages) return window.pagesLearner.request(path, data);
-  const options = {cache: "no-store"};
+  const options = {cache:"no-store",headers:{}};
+  if (Student.device() && !["login","logout","report"].includes(path)) options.headers["X-Study-Profile"] = Student.device();
   if (data !== undefined) {
     options.method = "POST";
-    options.headers = {"Content-Type": "application/json"};
+    options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(data);
-    if (path === "action" && data.id === "pay") options.keepalive = true;
+    if (path === "practice" || (path === "action" && data.id === "pay")) options.keepalive = true;
   }
   const {response, payload} = await fetchJSON("/api/" + path, options);
   if (!response.ok) {
@@ -58,9 +59,11 @@ function progress(index) {
     '<li' + (i === index ? ' aria-current="step"' : '') + '>' + step + '</li>').join("") + '</ol>';
 }
 
-const completionKey = "checkout:finished:" + location.pathname + (isReview ? ":review" : "");
+const completionKey = () => "checkout:finished:" + location.pathname + (isReview ? ":review" : Student.suffix());
 let finishedHere = false;
-try { finishedHere = sessionStorage.getItem(completionKey) === "yes"; } catch { /* Optional persistence. */ }
+function loadCompletion() {
+  try { finishedHere = sessionStorage.getItem(completionKey()) === "yes"; } catch { /* Optional persistence. */ }
+}
 if (isReview) document.querySelector(".brand").href = "./?review=1#welcome";
 
 function offerReview(fragment, example = false) {
@@ -73,8 +76,8 @@ function offerReview(fragment, example = false) {
 function markFinished(done) {
   finishedHere = done;
   try {
-    if (done) sessionStorage.setItem(completionKey, "yes");
-    else sessionStorage.removeItem(completionKey);
+    if (done) sessionStorage.setItem(completionKey(), "yes");
+    else sessionStorage.removeItem(completionKey());
   } catch { /* The current tab still works without storage. */ }
 }
 
@@ -93,9 +96,9 @@ if (params.get("example") === "report") headerDashboard.setAttribute("aria-curre
 
 function welcome() {
   if (finishedHere) return '<div class="reading completed">' + heading("Обучение закончено") +
-    '<p>Вы разобрали три покупки. Теперь можно закрыть вкладку.</p>' +
+    '<p>Вы разобрали три покупки. Опыт и награды остались в профиле.</p>' +
     '<div class="actions"><button data-fluid-button="secondary" data-ui="restart">Начать заново</button>' +
-    dashboardLink() + '</div></div>';
+    dashboardLink() + '</div>' + Student.practiceMenu() + '</div>';
   const card = (role, description, label) => '<section class="role role-' + role + '">' + scene(role) +
     '<div class="role-body"><h2>' + roles[role] + '</h2><p>' + description + '</p><button class="strong" data-fluid-button="primary" data-role="' +
     role + '">' + label + '</button></div></section>';
@@ -103,9 +106,9 @@ function welcome() {
     '<p class="intro">Одна тренировка с подсказкой и две самостоятельные покупки.</p></div><div class="roles">' +
     card("cashier", "Проведите товары через сканер, проверьте чек и примите оплату.", "Встать за кассу") +
     card("admin", "Сверьте покупку с оплаченным чеком и помогите покупателю.", "Помочь покупателю") +
-    '</div><p class="data-note">' + (isPages
+    '</div>' + Student.practiceMenu() + '<p class="data-note">' + (isPages
       ? 'Этот браузер запомнит, где вы остановились, и сохранит ваши ответы.'
-      : 'Автор и заказчик видят в отчёте ваш код, действия, время, подсказки, отзывы и результаты.') + '</p>';
+      : 'В закрытом отчёте автор и заказчик видят обезличенный номер попытки, действия, время, подсказки, отзывы и результаты. Для свободной практики показываем общие итоги.') + '</p>';
 }
 
 function actionButton(action, extra = "", label = action.label) {
@@ -150,7 +153,7 @@ function interaction(s) {
   const currentHint = hint && hint.code === s.participantCode && hint.revision === s.revision;
   const paying = register.isPaying(s);
   return '<div class="session-row">' + progress(s.stage) + '<div class="utilities">' +
-    (s.role === "cashier" ? register.soundButton() : '') +
+    register.soundButton() +
     (training && !paying ? hintButton(Boolean(currentHint && hint.open)) : '') + '</div></div>' +
     (currentHint && hint.open && !paying ? '<p class="note hint-card">' + escapeHTML(c.note) + '</p>' : '') +
     register.workspace(s, currentHint);
@@ -161,7 +164,7 @@ function review(s) {
   const out = c.outcome;
   const next = ["Начать первую покупку", "Начать вторую покупку", "Посмотреть результат"][s.stage];
   return '<div class="session-row">' + progress(s.stage) + '</div>' +
-    '<div class="reading walkthrough">' + heading("Разбор покупки") +
+    '<div class="reading walkthrough">' + heading("Разбор покупки") + Student.reward(s) +
     '<section class="frame outcome ' + (out.success ? 'correct' : 'mismatch') + '"><h2>' + escapeHTML(out.title) +
     '</h2><p>' + escapeHTML(out.text) + '</p><details class="paid-details"><summary>Посмотреть оплаченный чек</summary>' +
     receipt({...c,receiptTitle:"Оплаченный чек"}) + '</details></section>' + Reflection.recall(s) +
@@ -177,17 +180,17 @@ function finish(s) {
     (item.firstSuccess ? 'зачёт' : 'ошибка') + (item.attempts > 1 ? '. Всего попыток — ' + item.attempts +
     '. Последняя — ' + (item.lastSuccess ? 'зачёт' : 'ошибка') : '') + '.</span></li>').join("");
   return '<div class="session-row">' + progress(3) + '</div><div class="reading">' + heading("Ваш результат") +
-    '<section class="frame"><h2>' + (passed ? 'Вы справились с обеими покупками с первого раза' : 'Как прошли две покупки') +
+    Student.finish(s) + '<section class="frame"><h2>' + (passed ? 'Вы справились с обеими покупками с первого раза' : 'Как прошли две покупки') +
     '</h2><ul class="summary-list">' + entries + '</ul></section>' +
     '<div class="actions"><button class="strong" data-fluid-button="primary" data-go="reset">Закончить обучение</button>' + dashboardLink() + '</div>' +
-    Reflection.finalSurvey(s) + '</div>';
+    Student.mentor(s) + Reflection.finalSurvey(s) + '</div>';
 }
 
 function render(next, replaceEntry = false) {
   window.checkoutNavigation.show(next, draw, request, showError, replaceEntry);
 }
 
-function draw(next) {
+function draw(next, archived = false) {
   const previous = state;
   const moved = !previous || next.screen !== previous.screen || next.stage !== previous.stage ||
     (next.screen === "case" && next.attemptNo !== previous.attemptNo);
@@ -197,6 +200,7 @@ function draw(next) {
   register.sync(next);
   app.dataset.screen = next.screen;
   state = next;
+  Student.onScreen(next, archived, previous);
   const fragment = next.role ? '#' + next.role + '/' + next.stage + '/' + next.screen : (finishedHere ? '#completed' : '#welcome');
   offerReview(fragment);
   if (isReview) {
@@ -262,13 +266,10 @@ function report(data, example = false) {
     return;
   }
   context.textContent = accounts[data.account] || "";
-  const metrics = data.roles.map(row => '<div class="frame"><h2>' + roles[row.role] + '</h2>' +
-    (row.started ? '<p class="stats"><strong>' + escapeHTML(row.percent) + ' %</strong> · Справились с первого раза ' +
-      row.passed + ' из ' + row.started + '</p><p>Пока не закончили — ' + row.unfinished + '</p>' :
-      '<p>Пока никто не начал самостоятельные покупки.</p>') + '</div>').join("");
   const status = attempt => attempt.success == null ? "Не завершена" : attempt.success ? "Зачёт" : "Ошибка";
   const namedStage = stage => steps[stage] || "—";
   const trials = (data.attempts || []).map(x => [x.code, roles[x.role], namedStage(x.stage) + " · " + x.title, x.attemptNo, x.hintUsed ? "Да" : "Нет", status(x)]);
+  const practiceRows = (data.practice || []).map(x => [extraShift.missions.find(m=>m.id===x.mission)?.title || x.mission,x.attempts,x.correct,x.hints]);
   const events = (data.events || []).map(x => [
     new Date(x.time).toLocaleString("ru-RU"), x.code, roles[x.role], namedStage(x.stage), x.choice || x.step,
     x.outcome == null ? "—" : x.outcome ? "Зачёт" : "Ошибка"
@@ -276,9 +277,11 @@ function report(data, example = false) {
   app.innerHTML = '<div class="report"><div class="header-line">' + heading("Как сотрудники прошли тренажёр") +
     '<button data-go="logout">Выйти</button></div>' +
     '<p>Сколько сотрудников справились с обеими покупками с первого раза? В расчёт входят все, кто начал первую покупку после тренировки.</p>' +
-    '<div class="metrics">' + metrics + '</div>' + Reflection.report(data) + '<section class="frame"><h2>В каких покупках ошибаются</h2>' +
+    window.checkoutDashboard.summary(data) + Reflection.report(data) + '<section class="frame"><h2>В каких покупках ошибаются</h2>' +
     grid(["Роль","Покупка","Всего попыток","С ошибкой"], data.cases.filter(x => Number(x.stage) > 0).map(x =>
       [roles[x.role],x.title,x.attempts,x.errors]), "Пока никто не начал первую самостоятельную покупку.") + '</section>' +
+    '<section class="frame"><h2>Свободная практика</h2><p class="meta">По всем попыткам, включая повторы. На зачёт не влияет.</p>' +
+    grid(["Задание","Попытки","Без ошибок","С подсказкой"],practiceRows,"Пока нет завершённых заданий.") + '</section>' +
     '<section class="frame"><h2>Попытки</h2>' + grid(["Код участника","Роль","Покупка","Попытка","Подсказка","Результат"],trials,"Попыток пока нет.") +
     '</section><section class="frame"><h2>Отзывы участников</h2>' + grid(["Код участника","Отзыв"],data.surveys.map(x =>
       [x.code,x.text]),"Ответов пока нет.") + '</section>' + ('events' in data ? '<details class="frame"><summary>Журнал действий</summary>' +
@@ -316,6 +319,7 @@ app.addEventListener("click", event => {
     return;
   }
   if (!role && !action && !go) return;
+  register.prepareAudio();
   void guarded(async () => {
     if (go === "logout") { await request("logout",{}); location.assign("/staff"); return; }
     const rev = state?.revision;
@@ -330,7 +334,11 @@ app.addEventListener("click", event => {
         render(updated);
       }
     }
-    else if (action) render(await request("action",{id:action,revision:rev}));
+    else if (action) {
+      const updated=await request("action",{id:action,revision:rev});
+      if (updated.screen === "case" && /^(dec:|inc:|qty:|procedure:)/.test(action)) register.play("step");
+      render(updated);
+    }
     else {
       const updated = await request(go,{revision:rev});
       if (go === "reset") markFinished(true);
@@ -351,7 +359,8 @@ app.addEventListener("submit", event => {
 
 Reflection.bind({getState:()=>state, request, render, guarded});
 
-void guarded(async () => {
+async function openCourse() {
+  loadCompletion();
   const path = location.pathname.replace(/\/$/,"");
   if (params.get("example") === "report") {
     const {response, payload} = await fetchJSON("./example-report.json");
@@ -371,7 +380,11 @@ void guarded(async () => {
   else if (path === "/staff") login();
   else if (path === "/report") report(await request("report"));
   else render(await request("state"));
-});
+}
+
+if (params.get("example")==="report" || ["/staff","/report"].includes(location.pathname.replace(/\/$/,""))) {
+  void guarded(openCourse);
+} else Student.start(() => guarded(openCourse));
 
 if (isReview && (isPages || location.pathname === "/")) {
   const toolbar = document.createElement("script");
@@ -381,7 +394,7 @@ if (isReview && (isPages || location.pathname === "/")) {
 }
 
 // A pasted review link already has its own browser-history entry.
-if (isPages && isReview && !params.has("example")) {
+if (isPages && isReview && params.get("example")!=="report") {
   const openSharedScreen = () => void guarded(async () => {
     const hash = location.hash;
     markFinished(hash === "#completed");
@@ -389,6 +402,6 @@ if (isPages && isReview && !params.has("example")) {
   });
   window.checkoutNavigation.openSharedScreen = openSharedScreen;
   window.addEventListener("hashchange", event => {
-    if (event.newURL && !history.state?.checkoutScreen) openSharedScreen();
+    if (event.newURL && !history.state?.checkoutScreen && !Student.hasRoute()) openSharedScreen();
   });
 }

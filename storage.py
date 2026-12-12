@@ -1,6 +1,7 @@
 """Store a learner's active simulation and its assessment history together."""
 import hashlib
 import json
+import re
 import secrets
 import sqlite3
 
@@ -76,6 +77,13 @@ def initialize(db):
             token TEXT PRIMARY KEY,
             account TEXT NOT NULL,
             expires INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS practice_attempts(
+            id TEXT PRIMARY KEY,
+            mission TEXT NOT NULL,
+            success INTEGER NOT NULL,
+            hint INTEGER NOT NULL,
+            finished TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         );
     """)
 
@@ -232,6 +240,18 @@ def history_view(db, learner):
     return {"views": views}
 
 
+def record_practice(db, payload):
+    """Keep anonymous, client-reported practice metrics separate from assessed work."""
+    identifier = payload.get("attemptId")
+    mission = payload.get("id")
+    success, hint = payload.get("success"), payload.get("hintUsed")
+    if not (isinstance(identifier, str) and re.fullmatch(r"[0-9]{1,10}(?:-[0-9]{1,10}){3}", identifier)
+            and mission in ("clean", "refusal", "cash") and type(success) is bool and type(hint) is bool):
+        raise RequestError(400, "Проверьте данные учебной попытки.")
+    db.execute("""INSERT INTO practice_attempts(id,mission,success,hint) VALUES (?,?,?,?)
+                  ON CONFLICT(id) DO NOTHING""", (identifier, mission, int(success), int(hint)))
+
+
 def report(db, account):
     rows = db.execute("""SELECT l.code,l.role,a.stage,a.number AS attemptNo,a.title,a.success,
                                 a.hint AS hintUsed,a.case_version AS caseVersion,
@@ -280,5 +300,7 @@ def report(db, account):
         if event["outcome"] is not None:
             event["outcome"] = bool(event["outcome"])
         events.append(event)
-    return dict(account=account, roles=roles, cases=[counts[k] for k in sorted(counts)],
+    practice = [dict(row) for row in db.execute("""SELECT mission,COUNT(*) AS attempts,
+                SUM(success) AS correct,SUM(hint) AS hints FROM practice_attempts GROUP BY mission ORDER BY mission""")]
+    return dict(account=account, roles=roles, cases=[counts[k] for k in sorted(counts)], practice=practice,
                 attempts=attempts, surveys=surveys, events=events, feedbackMetrics=metrics)

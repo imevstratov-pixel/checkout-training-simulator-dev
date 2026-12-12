@@ -1,7 +1,7 @@
 // Run against an isolated static Pages build, or the published GitHub Pages URL.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const {prepareAction} = require('./register.cjs');
+const {enterDemo, prepareAction} = require('./register.cjs');
 
 const base = new URL(process.argv[2] || 'http://127.0.0.1:8781/');
 if (!base.pathname.endsWith('/')) base.pathname += '/';
@@ -392,7 +392,7 @@ async function dashboards(page) {
 
 async function learnerDashboardRoundTrip(page) {
   await page.goto(base.href);
-  await page.getByRole('heading', {name:'Выберите роль'}).waitFor();
+  await enterDemo(page);
   assert.equal(await page.locator('[data-review-send]').count(), 0, 'Reviewer controls must be opt-in');
   await page.locator('[data-role=cashier]').click();
   const pay = action(page,'pay');

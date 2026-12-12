@@ -62,6 +62,20 @@ class ReflectionTest(unittest.TestCase):
         self.assertEqual([(row["id"], row["qty"]) for row in case["belt"]], [("coffee", 1)])
         self.assertFalse(case["outcome"]["success"])
 
+    def test_practice_results_are_anonymous_idempotent_and_not_assessed(self):
+        entry = dict(attemptId="2-4-7-8", id="cash", success=False, hintUsed=True)
+        storage.record_practice(self.db, entry)
+        storage.record_practice(self.db, entry)
+        storage.record_practice(self.db, {**entry, "attemptId": "2-4-7-9", "success": True, "hintUsed": False})
+        for invalid in [{"attemptId":""}, {"id":"unknown"}, {"success":"true"}, {"hintUsed":1}]:
+            with self.assertRaises(storage.RequestError):
+                storage.record_practice(self.db, {**entry, **invalid})
+        for account in ["author", "customer"]:
+            report = storage.report(self.db, account)
+            self.assertEqual(report["practice"], [dict(mission="cash", attempts=2, correct=1, hints=1)])
+            self.assertEqual(report["attempts"], [])
+            self.assertTrue(all(not row["started"] for row in report["roles"]))
+
     def test_module_ratings_and_final_answers(self):
         token, do = self.start()
         with self.assertRaises(storage.RequestError):

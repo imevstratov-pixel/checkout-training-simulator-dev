@@ -27,10 +27,14 @@ async function openPage(browser, mobile = false, review = false) {
     }
   });
   const url = new URL(base);
-  if (review) url.searchParams.set("review", "1");
+  if (review) {
+    url.searchParams.set("review", "1");
+    url.hash = 'welcome';
+  }
   const result = await page.goto(url.href);
   assert.ok(result && result.ok(), 'Could not load preview: ' + result?.status());
-  await page.getByRole('heading', {name:'Выберите роль'}).waitFor();
+  if (review) await heading(page, 'Выберите роль');
+  else await register.enterDemo(page);
   await checkWidth(page);
   return page;
 }

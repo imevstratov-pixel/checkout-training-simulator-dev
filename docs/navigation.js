@@ -161,7 +161,7 @@
   }
 
   window.addEventListener("popstate", event => {
-    if (!live) return;
+    if (!live || window.Student?.hasRoute() || window.Student?.practising()) return;
     const target = event.state;
     const samePerson = target?.checkoutParticipant === live.participantCode;
     if (target?.checkoutScreen && !samePerson && target.checkoutScreen !== "welcome" &&

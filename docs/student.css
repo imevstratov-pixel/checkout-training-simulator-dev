@@ -1,0 +1,141 @@
+[hidden] {display:none!important}
+.study-icon {width:22px;height:22px;flex:none}
+.student-entry,.tour-panel,#student-profile,.practice-list {
+  --fluid-primary-fill:var(--blue);--fluid-primary-label:#fff;--fluid-tint:#e7eefb;--fluid-surface:white;--fluid-focus:var(--blue)
+}
+.student-entry {
+  margin:clamp(10px,4vh,58px) auto;max-width:1000px;display:grid;grid-template-columns:1.04fr 1fr;
+  background:white;border-radius:26px;overflow:hidden;box-shadow:0 12px 42px #233f660f;
+}
+.student-art {width:100%;height:100%;object-fit:cover;min-height:0;object-position:49% 35%}
+.signin-panel {align-self:center;display:grid;gap:14px;padding:clamp(26px,4vw,55px)}
+.signin-panel h1,.tour-panel h1 {font-size:clamp(1.95rem,3.2vw,2.7rem)}
+.signin-panel>p,.tour-panel>p {color:var(--muted)}
+#student-form {display:grid;gap:8px;margin-top:8px}
+#student-form label {font-weight:620}
+#student-form input {font-size:1.08rem;width:100%;min-width:0;padding:14px;border:1px solid #bec9d8;border-radius:11px}
+#student-form small {color:var(--muted);font-size:.84rem;line-height:1.44}
+#student-form #code-error {color:#963407;font-weight:600}
+#student-form input[aria-invalid=true] {border-color:#b7501a}
+#student-form button {margin-top:11px}
+.student-entry button[data-fluid-control],.tour-panel button[data-fluid-control] {border-radius:12px;min-height:52px;font-weight:600}
+.tour-panel {max-width:560px;display:grid;gap:16px;padding:26px;margin:10px auto;background:white;border-radius:22px;box-shadow:var(--surface-shadow)}
+.tour-bar,.tour-check,.practice-head,.profile-top,.profile-actions,.level-card>div {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tour-bar {color:var(--muted);font-size:.92rem}
+.tour-bar button,.practice-head button {border:none;color:var(--blue);font-weight:550;gap:7px;background:transparent}
+.tour-bar button:hover,.practice-head button:hover {background:#dce7fa}
+.tour-counter .conveyor {color:white}
+.tour-check {padding:10px 0;border-bottom:1px dashed #cdd7e3}
+.tour-check strong {font-size:1.6rem;letter-spacing:-.04em}
+.tour-panel .actions button[data-fluid-control] {flex:1}
+.tour-awards {display:grid;gap:10px}
+.tour-awards>div {background:#edf3ff;display:grid;align-items:center;grid-template-columns:auto 1fr;gap:3px 14px;padding:18px;border-radius:15px}
+.tour-awards svg {grid-row:span 2;color:var(--blue);width:29px;height:29px}
+.tour-awards b {font-size:1.22rem}
+.tour-awards span {color:var(--muted);font-size:.91rem}
+.with-student .mast-tools #context {display:none}
+.profile-chip {border:0;border-radius:22px;min-height:42px;padding:5px 13px 5px 6px;gap:9px;font-weight:600;font-size:.86rem;background:#edf3ff;color:var(--blue);white-space:nowrap;letter-spacing:-.015em}
+.profile-chip .rank {display:grid;place-items:center;width:30px;height:30px;background:var(--blue);color:white;border-radius:50%}
+.profile-chip [data-points] {color:var(--ink);font-weight:560}
+#student-profile {color:var(--ink);border:0;border-radius:21px;padding:24px;width:min(460px,calc(100% - 24px));max-height:90dvh;box-shadow:0 16px 70px #1625393b;overscroll-behavior:contain}
+#student-profile::backdrop {background:#0b1c3e70;backdrop-filter:blur(4px)}
+#student-profile h2 {font-size:1.36rem}
+#student-profile h3 {margin-top:18px}
+.profile-top {margin-bottom:14px}
+.profile-top button {background:var(--bg);border:none;font-size:1.5rem;width:44px;border-radius:50%;line-height:1}
+.profile-actions {flex-wrap:wrap;margin-top:12px}
+.profile-actions button {font-size:.9rem;flex:1 1 144px;font-weight:560}
+.level-card {border-radius:17px;background:linear-gradient(115deg,#183455,#244fc3);padding:19px;color:white}
+.level-card p,.level-card span {font-weight:530;font-size:.96rem}
+.level-card strong {font-size:2rem;letter-spacing:-.05em}
+.level-card progress {display:block;appearance:none;width:100%;height:9px;border:none;border-radius:9px;background:#ffffff45;overflow:hidden;margin:5px 0 9px}
+.level-card progress::-webkit-progress-bar {background:transparent}
+.level-card progress::-webkit-progress-value {background:#aaf3d9;border-radius:10px}
+.level-card progress::-moz-progress-bar {background:#aaf3d9}
+.level-card small {color:#e6eeff}
+.level-card small span {display:block;margin-top:3px;font-size:.83rem}
+.mentor,.mentor-options {display:grid;gap:10px}
+.mentor-options button {background:#e8effa;border:none;justify-content:start;padding:13px;font-weight:510}
+.mentor-options button:hover {background:#dae6fb}
+.mentor-options button[data-correct=true] {opacity:1;color:#115e47;background:#d8f6e8}
+.mentor-options button[data-correct=false] {color:#8e4214;background:#ffeddf}
+.mentor-reply:empty {display:none}
+.mentor-reply {color:var(--muted)}
+.mentor-options:has([data-correct=true]) + .mentor-reply {color:#115e47}
+.award-list {list-style:none;padding:0;display:grid;gap:12px;margin:12px 0}
+.award-list li,.practice-award {display:flex;align-items:center;gap:12px}
+.award-list small {display:block;color:var(--muted);line-height:1.33}
+.award-list b {font-weight:600}
+.award-icon,.mission-icon {display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;background:var(--bg);color:#516682}
+[data-earned=true] .award-icon {color:#155a46;background:#cdf7e4}
+.practice-award {padding:11px 15px;border-radius:14px;color:#153a9d;background:#e1ebff;font-size:.92rem}
+.practice-award.repeat {color:var(--muted);background:transparent;padding:0}
+.practice-list {margin-top:24px}
+.practice-head {margin-bottom:10px}
+.practice-head button {padding:6px;white-space:nowrap;font-size:.9rem}
+.missions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mission {display:grid;grid-template-columns:1fr auto;justify-items:start;gap:12px;align-content:start;align-items:center;border:0;border-radius:16px;padding:18px;box-shadow:var(--surface-shadow)}
+.mission>span:nth-child(2) {grid-column:1/-1;display:grid;gap:5px}
+.mission b {font-size:1.07rem;letter-spacing:-.025em;font-weight:620}
+.mission span>span {font-size:.88rem;color:var(--muted);line-height:1.4}
+.mission small {grid-area:1/2;font-size:.86rem;font-weight:570;color:var(--blue)}
+.mission-icon {color:#224aae;background:#e1ebff}
+[data-mission=refusal] .mission-icon {color:#a34810;background:#ffe8d6}
+[data-mission=cash] .mission-icon {color:#11684f;background:#d9f6e8}
+#practice {padding-block:14px 42px}
+.completed .missions {grid-template-columns:1fr}
+.completed .mission {grid-template-columns:auto 1fr auto}
+.completed .mission>span:nth-child(2) {grid-column:2}
+.completed .mission small {grid-area:1/3}
+@media(prefers-reduced-motion:no-preference) {
+  .practice-award:not(.repeat),.shift-review,.tour-panel,.student-entry,#student-profile[open] {animation:study-appear .32s ease-out both}
+  .practice-award .study-icon,[data-earned=true] .award-icon svg {animation:study-medal .6s cubic-bezier(.15,.83,.3,1.3)}
+  .mission {transition:transform .18s ease,background .18s ease}
+  .tour-check strong {animation:study-appear .27s ease}
+  @media(hover:hover) {.mission:hover {transform:translateY(-3px)}}
+}
+@keyframes study-appear {from {opacity:0;transform:translateY(8px)} to {opacity:1;transform:none}}
+@keyframes study-medal {0% {transform:scale(.3) rotate(-30deg)} 65% {transform:scale(1.18) rotate(8deg)} 100% {transform:none}}
+@media(max-width:760px) {
+  .student-entry {grid-template-columns:minmax(0,1fr);margin:0 auto;width:min(100%,480px);border-radius:18px}
+  #app[data-screen=entry] {padding-block:14px}
+  .student-art {height:clamp(130px,24vh,240px);object-position:50% 23%}
+  .signin-panel {padding:21px 19px;gap:11px}
+  .signin-panel h1,.tour-panel h1 {font-size:1.78rem}
+  .signin-panel>p {font-size:.93rem}
+  #student-form {margin-top:3px}
+  #student-form small {font-size:.81rem}
+  .student-entry button[data-fluid-control],.tour-panel button[data-fluid-control] {min-height:48px}
+  .tour-panel {padding:17px;gap:13px;margin:0 auto}
+  .tour-counter .conveyor {min-height:142px}
+  .tour-counter .unit .product-art {width:100px}
+  .tour-awards>div {padding:13px}
+  .with-student .mast-tools {gap:10px}
+  .profile-chip {font-size:.78rem;gap:6px;padding:4px 8px 4px 5px;background:transparent;min-height:44px}
+  .profile-chip .rank {width:24px;height:24px}
+  .practice-head h2 {font-size:1.14rem}
+  .practice-list {margin-top:16px}
+  .missions {grid-template-columns:1fr;gap:8px}
+  .mission,.completed .mission {grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:14px;align-content:center}
+  .mission-icon {grid-row:1/3}
+  .mission>span:nth-child(2),.completed .mission>span:nth-child(2) {grid-column:2;gap:2px}
+  .mission b {font-size:1rem}
+  .mission span>span {font-size:.86rem}
+  .mission small,.completed .mission small {grid-area:2/2;font-size:.79rem}
+  .practice-head {margin-bottom:6px}
+  #student-profile {padding:17px}
+}
+@media(max-width:445px) {
+  .with-student .mast-in .brand {font-size:0;min-width:31px;justify-content:start}
+  .with-student .brand::before {display:block;width:20px;margin:0}
+  .with-student .mast-tools {justify-content:space-between;flex:1;gap:4px}
+  .with-student .mast-tools .profile-chip {margin-right:auto;letter-spacing:-.03em}
+  .with-student .mast-tools a {padding:0 3px}
+}
+@media(max-width:350px) {
+  .with-student .mast-in .brand {min-width:24px}
+  .with-student .mast-tools .profile-chip {font-size:.74rem;gap:4px;padding-inline:0 3px}
+  .with-student .mast-tools a {font-size:.74rem}
+  .practice-head h2 {font-size:1rem}
+  .practice-head button {font-size:.81rem}
+}

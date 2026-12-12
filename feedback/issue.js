@@ -17,6 +17,15 @@ export function screenContext(location) {
     page.hash = "#completed";
     return { label: "Обучение закончено", url: page.href };
   }
+  const extra = new Map([
+    ["#login", "Вход ученика"], ["#tour", "Первое сканирование"], ["#tour/levels", "Опыт и награды"],
+    ["#practice/clean", "Похожие товары"], ["#practice/refusal", "Покупатель передумал"],
+    ["#practice/cash", "Сдача наличными"],
+  ]);
+  if (extra.has(location.hash)) {
+    page.hash = location.hash;
+    return { label: extra.get(location.hash), url: page.href };
+  }
   const route = /^#(cashier|admin)\/([012])\/(case|review|finish)$/.exec(location.hash);
   if (!route) {
     page.hash = "#welcome";

@@ -4,6 +4,7 @@ import hmac
 import json
 import mimetypes
 import os
+import re
 import secrets
 import tempfile
 import time
@@ -66,6 +67,16 @@ class Handler(BaseHTTPRequestHandler):
     def cookie(self, name, token, lifetime):
         return ("Set-Cookie", f"{name}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={lifetime}")
 
+    def learner_cookie(self):
+        # A browser-local profile selects a cookie, never a learner record.
+        # Knowing the profile number alone cannot grant access from another device.
+        profile = self.headers.get("X-Study-Profile", "")
+        if not profile:
+            return LEARNER
+        if not re.fullmatch(r"[a-f0-9]{24}", profile):
+            raise storage.RequestError(400, "Заново откройте учебный профиль.")
+        return LEARNER + "_" + profile
+
     def check_origin(self):
         port = self.server.server_port
         allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -112,7 +123,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         assets = {"dashboard.js", "fluid-ui.js", "fluid-ui.css", "fluid-licenses.txt", "app.js", "styles.css", "agentation.js", "navigation.js", "reflection.css", "reflection.js",
                   "cashier-scene.webp", "admin-scene.webp", "register.js", "register.css",
-                  "onest-cyrillic.woff2", "onest-latin.woff2", "onest-license.txt", "goods.webp", "customers.webp"}
+                  "onest-cyrillic.woff2", "onest-latin.woff2", "onest-license.txt", "goods.webp", "customers.webp",
+                  "dashboard.css", "student.css", "student.js", "shift.css", "shift.js", "welcome.webp"}
         if route.removeprefix("/") in assets or route.removeprefix("/static/") in assets:
             self.serve_asset(route.rsplit("/", 1)[1])
             return
@@ -122,10 +134,10 @@ class Handler(BaseHTTPRequestHandler):
         with closing(storage.connect(self.server.db_path)) as db:
             db.execute("BEGIN")
             if route == "/api/state":
-                self.json(200, storage.state_view(db, storage.lookup(db, jar.get(LEARNER, ""))))
+                self.json(200, storage.state_view(db, storage.lookup(db, jar.get(self.learner_cookie(), ""))))
                 return
             if route == "/api/history":
-                self.json(200, storage.history_view(db, storage.lookup(db, jar.get(LEARNER, ""))))
+                self.json(200, storage.history_view(db, storage.lookup(db, jar.get(self.learner_cookie(), ""))))
                 return
             account = login_token(db, jar.get(STAFF, ""))
             if not account:
@@ -140,17 +152,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def post(self):
         route = urlsplit(self.path).path
-        allowed = {"start", "action", "retry", "next", "module-rating", "survey", "reset", "login", "logout"}
+        allowed = {"start", "action", "retry", "next", "module-rating", "survey", "reset", "login", "logout", "practice"}
         name = route.removeprefix("/api/")
         if route != "/api/" + name or name not in allowed:
             raise storage.RequestError(404, "Страница не найдена.")
         payload = self.get_body()
         jar = self.read_cookies()
-        learner_token, staff_token = jar.get(LEARNER, ""), jar.get(STAFF, "")
+        profile_cookie = self.learner_cookie()
+        learner_token, staff_token = jar.get(profile_cookie, ""), jar.get(STAFF, "")
         headers = []
         with closing(storage.connect(self.server.db_path)) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            if name == "login":
+            if name == "practice":
+                storage.record_practice(db, payload)
+                result = {"ok": True}
+            elif name == "login":
                 account, password = payload.get("account"), payload.get("password")
                 if not isinstance(account, str) or not isinstance(password, str):
                     raise storage.RequestError(400, "Выберите аккаунт и введите пароль.")
@@ -172,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
                     # Invalidate the detached session, preserving its anonymized results.
                     db.execute("UPDATE learners SET session=? WHERE session=?",
                                (storage.token_hash(secrets.token_urlsafe(32)), storage.token_hash(learner_token)))
-                headers.append(self.cookie(LEARNER, "", 0))
+                headers.append(self.cookie(profile_cookie, "", 0))
                 result = storage.state_view(db, None)
             else:
                 learner = storage.lookup(db, learner_token)
@@ -180,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
                     created = storage.start(db, learner, payload.get("role"))
                     if created:
                         learner_token = created
-                        headers.append(self.cookie(LEARNER, created, 30*24*3600))
+                        headers.append(self.cookie(profile_cookie, created, 30*24*3600))
                 else:
                     storage.update(db, learner, name, payload)
                 result = storage.state_view(db, storage.lookup(db, learner_token))

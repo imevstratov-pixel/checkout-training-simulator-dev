@@ -10,11 +10,16 @@
   <link rel="stylesheet" href="./reflection.css">
   <link rel="stylesheet" href="./fluid-ui.css">
   <link rel="stylesheet" href="./register.css">
+  <link rel="stylesheet" href="./student.css">
+  <link rel="stylesheet" href="./shift.css">
+  <link rel="stylesheet" href="./dashboard.css">
   <script defer src="./register.js"></script>
   <script defer src="./fluid-ui.js"></script>
   <script defer src="./dashboard.js"></script>
   <script defer src="./reflection.js"></script>
   <script defer src="./navigation.js"></script>
+  <script defer src="./shift.js"></script>
+  <script defer src="./student.js"></script>
   <script defer src="./cases-data.js"></script>
   <script defer src="./learner.js"></script>
   <script defer src="./app.js"></script>
@@ -22,6 +27,8 @@
 <body>
   <header class="mast"><div class="wrap mast-in"><a href="./" class="brand">Учебная касса</a><nav class="mast-tools" aria-label="Разделы тренажёра"><a data-dashboard href="./?example=report" aria-label="Пример дашборда">Дашборд</a><span id="context"></span><a id="review-entry" hidden aria-label="Режим правок">Правки</a></nav></div></header>
   <main class="wrap" id="app" aria-busy="true"><p>Загружаем тренажёр…</p></main>
+  <section class="wrap" id="practice" aria-label="Свободная практика" hidden></section>
+  <dialog id="student-profile" aria-labelledby="student-title"></dialog>
   <aside class="notice" id="error" role="alert" hidden></aside>
   <div id="announce" class="sr" role="status" aria-live="polite"></div>
   <noscript>Чтобы пройти тренажёр, включите JavaScript в браузере.</noscript>

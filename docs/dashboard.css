@@ -1,0 +1,203 @@
+/* Checkout training analytics. All status colours have text equivalents. */
+.dashboard, .insight-summary {container-type:inline-size}
+.ci-view {
+  --paper:#fff;--canvas:#f5f6f8;
+  --ink:#141a24;--sub:#5c6474;
+  --line:#e1e4eb;--soft:#f1f3f7;
+  --first:#315bef;--retry:#18af92;
+  --miss:#f28b44;--open:#cbd0dc;
+  --rad:17px;
+  background:var(--canvas);color:var(--ink);font: .97rem/1.4 Onest,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  letter-spacing:-.014em;font-variant-numeric:tabular-nums;padding:22px;border-radius:20px;
+  box-sizing:border-box;
+}
+.ci-view *{box-sizing:border-box}
+.ci-view :is(h2,h3,p) {margin:0;color:inherit;font:inherit}
+.ci-view h2 {font-size:clamp(20px,3cqw,26px);font-weight:690;letter-spacing:-.045em;line-height:1.15}
+.ci-view h3 {font-size:1.13rem;font-weight:625;letter-spacing:-.03em}
+.ci-view small,.ci-view .ci-dim {font-size:.855rem;color:var(--sub);font-weight:450}
+.ci-view button {background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;padding:0;cursor:pointer}
+.ci-view button:focus-visible {outline:3px solid var(--first);outline-offset:2px}
+.ci-view .ci-head,.ci-view .ci-line {display:flex;align-items:center;gap:8px;justify-content:space-between}
+.ci-view .ci-head {margin-bottom:18px;flex-wrap:wrap}
+.ci-view .ci-panel {min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:var(--rad);padding:19px;box-shadow:0 2px 3px #14243c05}
+.ci-view .ci-panels {display:grid;grid-template-columns:1.36fr 1fr;gap:12px}
+.ci-view .ci-section {display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-height:326px}
+.ci-view .ci-ringarea {display:grid;grid-template-columns:.94fr 1.06fr;gap:10px;align-items:center;flex:1}
+.ci-view .ci-ring {position:relative;width:100%;max-width:224px;justify-self:center;aspect-ratio:1}
+.ci-view .ci-ring svg {width:100%;height:100%;display:block}
+.ci-view .ci-ringlabel {position:absolute;inset:0;display:grid;place-content:center;justify-items:center;pointer-events:none}
+.ci-view .ci-ringlabel b {font-weight:645;letter-spacing:-.06em;font-size:clamp(30px,4.2cqw,46px);line-height:1.2}
+.ci-view .ci-statuses {display:grid;gap:4px}
+.ci-view .ci-status {padding:8px 10px;display:grid;align-items:center;grid-template-columns:10px 1fr auto;text-align:left;gap:7px;min-height:44px;border-radius:10px;font-size:.945rem}
+.ci-view .ci-status[aria-pressed=true] {background:var(--soft);font-weight:570}
+.ci-view .ci-status:hover,.ci-view .ci-person:hover {background:color-mix(in srgb,var(--ink) 8%,var(--paper))}
+.ci-view .ci-dot {display:inline-block;width:9px;height:9px;flex:none;border-radius:50%;background:var(--c)}
+.ci-view [data-result="0"]{--c:var(--first)}
+.ci-view [data-result="1"]{--c:var(--retry)}
+.ci-view [data-result="2"]{--c:var(--miss)}
+.ci-view [data-result="3"]{--c:var(--open)}
+.ci-view .ci-store {display:grid;gap:7px;list-style:none;padding:0;flex:1;align-content:space-evenly}
+.ci-view .ci-store li {display:grid;gap:7px}
+.ci-view .ci-counter {display:flex;gap:5px}
+.ci-view .ci-counter i {border-radius:5px;flex:1;height:16px;background:var(--soft)}
+.ci-view .ci-counter i.ci-lit {background:var(--c)}
+.ci-view .ci-store b,.ci-view .ci-status b{font-size:1rem;font-weight:620}
+.ci-view .ci-shophead small {display:block;margin-top:3px}
+.ci-view [data-result="3"] .ci-lit,.ci-view .ci-dot[data-result="3"] {background:repeating-linear-gradient(-45deg,var(--open) 0 3px,var(--soft) 3px 5px)}
+.ci-view .ci-toggle {display:inline-flex;gap:3px;padding:3px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.ci-view .ci-toggle button {border-radius:9px;font-size:.91rem;font-weight:510;padding:9px 13px;color:var(--sub)}
+.ci-view .ci-toggle button[aria-pressed=true] {background:var(--paper);color:var(--ink);box-shadow:0 1px 3px #0001}
+.ci-view .ci-twins {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ci-view.ci-comparison {
+  --ink:#fafafc;--sub:#bcbfcb;
+  --paper:#1e202b;--line:#3a3b48;
+  --soft:#30313d;--canvas:#11121a;
+}
+.ci-view .ci-receipt {--tone:#b09cff;display:flex;flex-direction:column;gap:14px;min-height:326px;background:radial-gradient(ellipse at 70% -30%,color-mix(in srgb,var(--tone) 14%,transparent),transparent 65%),var(--paper)}
+.ci-view .ci-receipt+.ci-receipt {--tone:#58dfb5}
+.ci-view .ci-value {display:flex;align-items:baseline;gap:8px;margin-top:3px}
+.ci-view .ci-value b {font-size:34px;letter-spacing:-.065em;font-weight:650;line-height:1.1}
+.ci-view .ci-value small {font-size:.945rem}
+.ci-view .ci-columns {display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;flex:1}
+.ci-view .ci-col {display:grid;gap:7px;text-align:center}
+.ci-view .ci-battery {display:grid;gap:3px;grid-template-rows:repeat(var(--units),1fr);height:116px}
+.ci-view .ci-battery i {background:var(--soft);border-radius:4px;position:relative}
+.ci-view .ci-battery i::after {content:"";position:absolute;inset:0;border-radius:inherit;background:var(--tone);transform-origin:bottom;transform:scaleY(0)}
+.ci-view .ci-battery .ci-ok::after {transform:scaleY(1)}
+.ci-view .ci-battery .ci-wait {background:repeating-linear-gradient(-55deg,var(--soft) 0 4px,var(--line) 4px 6px)}
+.ci-view .ci-col b {font-weight:600;font-size:.945rem}
+.ci-view .ci-receiptfooter {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;border-top:1px dashed var(--line);padding-top:12px}
+.ci-view.ci-map .ci-panels {grid-template-columns:1.55fr 1fr}
+.ci-view .ci-tiles {display:grid;gap:12px;min-height:326px}
+.ci-view .ci-team {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:5px}
+.ci-view .ci-person {display:flex;align-items:center;flex-direction:column;gap:4px;padding:6px 0;border-radius:9px;font-size:.92rem;font-weight:500;background:var(--soft);min-height:58px}
+.ci-view .ci-person[aria-pressed=true] {background:var(--ink);color:var(--paper)}
+.ci-view .ci-pair {display:flex;gap:3px}
+.ci-view .ci-key {display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--sub);font-size:.84rem}
+.ci-view .ci-key span {display:flex;align-items:center;gap:5px}
+.ci-view .ci-info {display:grid;align-content:space-between;gap:13px}
+.ci-view .ci-info h3 {font-size:23px;margin-top:3px}
+.ci-view .ci-stages {display:grid;gap:12px;border-top:1px dashed var(--line);padding-top:14px}
+.ci-view .ci-stages section {display:grid;gap:4px}
+.ci-view .ci-stages b {font-weight:570}
+.ci-view .ci-result {display:flex;align-items:center;gap:6px;font-size:.94rem;color:var(--sub)}
+.ci-view .ci-scan {height:19px;width:95px;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 2px,currentColor 2px 5px,transparent 5px 7px,currentColor 7px 9px,transparent 9px 12px);opacity:.69}
+@media(prefers-reduced-motion:no-preference) {
+  .ci-view .ci-wedge {transition:transform .27s ease,opacity .27s ease}
+  .ci-view .ci-counter i {transition:background-color .25s ease}
+  .ci-view .ci-status,.ci-view .ci-person,.ci-view .ci-toggle button {transition:background-color .2s ease,color .2s ease}
+  .ci-view .ci-stages {animation:ci-reveal .18s ease-out}
+  @keyframes ci-reveal {from {transform:translateY(3px);opacity:.48}}
+  .ci-view .ci-battery i::after {transition:transform .32s ease}
+}
+
+
+
+
+/* The role tabs and register share a page shell. */
+.report.dashboard {grid-template-columns:minmax(0,1fr);gap:10px}
+.report.dashboard h1 {font-size:clamp(1.55rem,4vw,2.38rem)}
+.report.dashboard .intro {font-size:.92rem;max-width:none}
+.dashboard [data-team] {display:grid;gap:14px;min-width:0}
+.dashboard [data-fluid-tab] {grid-template-columns:minmax(0,1fr)}
+.dashboard .ci-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dashboard .ci-heading h2,.dashboard .ci-view h2 {margin:0}
+.ci-heading span,.ci-storeselect {color:var(--muted);font-size:.92rem}
+.ci-storeselect {display:flex;gap:8px;align-items:center}
+.ci-storeselect select {padding:8px 14px;min-height:44px;width:auto;background:white;color:var(--ink);font-weight:550}
+.ci-view:not(.ci-comparison) {padding:0;background:transparent}
+.ci-view .ci-wedge {cursor:pointer;transform-origin:120px 120px;transform:scale(.955);opacity:.78}
+.ci-view .ci-wedge[data-active=true],.ci-view .ci-wedge:hover {transform:scale(1.045);opacity:1}
+.ci-view .ci-store .ci-line > small {font-size:.95rem;font-weight:600;white-space:nowrap;color:var(--ink)}
+.ci-view .ci-counter .ci-open {background:repeating-linear-gradient(-45deg,var(--open) 0 3px,var(--soft) 3px 5px)}
+.ci-view .ci-person[aria-pressed=true] .ci-dot {box-shadow:0 0 0 1px #ffffff40}
+.ci-view .ci-tiles .ci-store {margin-top:12px;gap:16px}
+.ci-view .ci-tiles .ci-counter i {height:10px}
+.ci-view .ci-info h3 {overflow-wrap:anywhere}
+.ci-view .ci-meter {height:9px;position:relative;background:linear-gradient(to right,#ffe0ca 0 49.8%,#ddd 49.8% 50.2%,#c0f1e7 50.2%);border-radius:8px;margin:25px 3px 8px}
+.ci-view .ci-meter i {width:5px;height:23px;border-radius:4px;position:absolute;top:-7px;transform:translateX(-50%);background:var(--ink)}
+.ci-feedback .ci-value {margin-top:20px}
+.ci-feedback .ci-panel {display:grid;align-content:center}
+.ci-feedback .ci-store {margin-top:14px;gap:12px}
+.ci-feedback .ci-store li {gap:4px}
+.ci-feedback .ci-track {height:7px;background:var(--soft);border-radius:4px}
+.ci-feedback .ci-track i {display:block;background:var(--first);height:100%;border-radius:4px}
+.ci-feedback h2 {padding-block:10px 16px}
+.ci-feedback details {font-size:.88rem;color:var(--sub)}
+.dashboard .kpis {gap:12px}
+.dashboard .kpi,.ci-roster {background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:16px}
+.dashboard .kpi {grid-template-rows:auto 1fr auto;gap:3px;padding:14px 19px}
+.dashboard .kpi strong {font:640 clamp(1.62rem,3vw,2.1rem)/1.2 Onest,sans-serif;letter-spacing:-.05em}
+.dashboard .kpi h3 {font-size:.96rem;font-weight:570;letter-spacing:-.015em}
+.dashboard .kpi span {color:var(--muted)}
+.dashboard .ci-roster {padding:10px 18px}
+.dashboard .ci-roster summary {text-decoration:none}
+.insight-summary [data-summary] > section {height:100%}
+.insight-summary [data-summary] > section > p {margin-top:8px}
+@container(max-width:850px) {
+  .ci-view .ci-panel {padding:15px}
+  .ci-view .ci-section,.ci-view .ci-receipt,.ci-view .ci-tiles {min-height:307px}
+  .ci-view .ci-panels {grid-template-columns:1.5fr 1fr}
+  .ci-view .ci-ringarea {gap:4px}
+  .ci-view .ci-status {padding:8px 6px;gap:5px;font-size:.85rem}
+  .ci-view .ci-columns {gap:6px}
+  .ci-view .ci-col small {font-size:.78rem}
+  .ci-view .ci-team .ci-person {font-size:.85rem}
+  .insight-summary .ci-view .ci-ringarea {grid-template-columns:1fr}
+  .insight-summary .ci-view .ci-ring {max-width:158px}
+  .ci-view.ci-comparison {padding:14px}
+  .ci-view .ci-receipt {padding-inline:13px}
+}
+@container(max-width:675px) {
+  .ci-view .ci-head {margin-bottom:12px;gap:10px}
+  .ci-view .ci-panels,.ci-view.ci-map .ci-panels,.ci-view .ci-twins {grid-template-columns:minmax(0,1fr);gap:10px}
+  .ci-view .ci-ring {max-width:184px}
+  .ci-view .ci-tiles {min-height:0;gap:9px}
+  .ci-view .ci-receipt {min-height:0;gap:11px}
+  .ci-view .ci-battery {height:76px}
+  .ci-view .ci-scan {display:none}
+  .ci-view .ci-stages {padding-top:10px;gap:6px}
+  .ci-view .ci-receiptfooter {padding-top:9px}
+  .ci-view .ci-value b {font-size:28px}
+  .ci-view .ci-toggle {width:100%}
+  .ci-view .ci-toggle button {flex:1;padding-inline:5px;font-size:.86rem}
+  .dashboard .kpis {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .dashboard .kpi,.dashboard .kpi:first-child {grid-column:auto;padding:11px 9px;min-width:0;overflow-wrap:anywhere;grid-template-rows:2em auto 1fr}
+  .dashboard .kpi h3,.dashboard .kpi span {font-size:.78rem;line-height:1.28}
+  .dashboard .kpi strong {font-size:1.4rem;align-self:end}
+  .dashboard .ci-heading {margin-top:6px}
+  .ci-view .ci-section {min-height:220px}
+  .ci-view .ci-info {gap:9px}
+  .ci-view .ci-info h3 {font-size:1.18rem;line-height:1.2}
+  .ci-view .ci-col small {font-size:.74rem;letter-spacing:-.03em}
+  .ci-view .ci-key {gap:5px 10px;font-size:.78rem}
+  .ci-view .ci-tiles .ci-store {margin-top:8px;gap:9px}
+  .ci-view .ci-store {gap:13px}
+  .ci-view .ci-store li {gap:4px}
+  .dashboard .ci-heading h2 {font-size:1.2rem}
+  .ci-view .ci-team .ci-person {font-size:.77rem;min-height:49px}
+  .dashboard .header-line {gap:5px}
+  .dashboard .report-link {font-size:.82rem}
+  .dashboard .ci-storeselect {flex-wrap:nowrap;width:100%}
+  .dashboard .ci-storeselect select {flex:1;min-width:0}
+  .report.dashboard .intro {font-size:.83rem}
+  .ci-view.ci-twins {grid-template-columns:minmax(0,1fr)}
+}
+@container(max-width:414px) {
+  .ci-view .ci-panel {padding:12px}
+  .ci-view .ci-ringarea {grid-template-columns:1fr}
+  .ci-view .ci-ring {max-width:145px}
+  .ci-view .ci-statuses {grid-template-columns:1fr 1fr;gap:2px}
+  .ci-view .ci-status {font-size:.81rem;padding:5px}
+  .ci-view.ci-comparison {padding:12px}
+  .ci-view .ci-receipt {padding:11px 9px}
+  .ci-view .ci-col small {font-size:clamp(.65rem,3.55cqw,.77rem)}
+  .ci-view .ci-value small,.ci-view .ci-receiptfooter {font-size:.82rem}
+  .ci-view .ci-key {gap:5px 7px;font-size:.72rem}
+  .ci-view .ci-person {min-width:0}
+  .dashboard .ci-heading h2 {font-size:1.1rem}
+  .ci-view .ci-person span {overflow-wrap:anywhere}
+  .ci-view .ci-col {min-width:0;overflow-wrap:anywhere}
+  .ci-view .ci-toggle button {font-size:.81rem}
+}
